@@ -230,13 +230,13 @@ void depth_cam_ekf::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dhi_
     // Need to work out derivative for this
     // dhLhatWi_by_dhi = RWR * dhLhatRi_by_dhLRi * dhLRi_by_dhi
 
-    Eigen::MatrixXd temp(3,2);
-    temp = RWR * dhLhatRi_by_dhLRi * camera_->UnprojectionJacobian();
+    Eigen::MatrixXd dhLhatWi_by_dhi(3,2);
+    dhLhatWi_by_dhi = RWR * dhLhatRi_by_dhLRi * camera_->UnprojectionJacobian();
 
     // dyi_by_depth = hLhatWi because yiRES_ + motion_model_->rRES_ + depth*hLhatWi;
 
     dyi_by_dhiRES_.setZero();
-    dyi_by_dhiRES_.block(0, 0, 3, 2) = temp;
+    dyi_by_dhiRES_.block(0, 0, 3, 2) = depth * dhLhatWi_by_dhi;
     dyi_by_dhiRES_.block(0, 2, 3, 1) = hLhatWi;
 
     // And construct Ri
@@ -248,7 +248,7 @@ void depth_cam_ekf::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dhi_
 Eigen::Matrix3d depth_cam_ekf::DepthCamFeatureModel::dvnorm_by_dv(Eigen::Vector3d v) {
     Eigen::Matrix3d M;
 
-    double vv = v(0)*v(0) + v(1)*v(1) + v(2)*v(2);
+    double vv = sqrt(v(0)*v(0) + v(1)*v(1) + v(2)*v(2));
 
     // We can use dqi_by_dqi and dqi_by_dqj functions because they are the same
     M << dqi_by_dqi(v(0), vv),

@@ -7,7 +7,7 @@
 
 #include <Eigen/Eigen>
 
-namespace depth_cam_ekf {
+namespace depth_cam_3_dof {
 
     class MotionModel {
         public:
@@ -34,12 +34,12 @@ namespace depth_cam_ekf {
 
         // Easy access to state blocks: fill matrices r, q, v, omega with
         // values based on state xv
-        void extract_r_phi_v_omega(const Eigen::VectorXd &xv, Eigen::Vector2d &r,
-                                double &phi, Eigen::Vector2d &v,
+        void extract_r_phi_v_omega(const Eigen::VectorXd &xv, Eigen::Vector3d &r,
+                                double &phi, Eigen::Vector3d &v,
                                 double &omega);
         // The opposite: put r, q, v, omega back into vector xv
-        void compose_xv(const Eigen::Vector2d &r, const double &q,
-                        const Eigen::Vector2d &v, const double &omega,
+        void compose_xv(const Eigen::Vector3d &r, const double &q,
+                        const Eigen::Vector3d &v, const double &omega,
                         Eigen::VectorXd &xv);
 
         Eigen::VectorXd fvRES_;

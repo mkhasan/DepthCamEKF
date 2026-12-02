@@ -18,7 +18,7 @@ find_package(Pangolin REQUIRED)
 find_package(glfw3 REQUIRED)
 
 
-
+message("pangolin ${Pangolin_INCLUDE_DIRS}")
 
 
 include_directories(src/main $ENV{REALSENSE_ROOT}/include $ENV{REALSENSE_ROOT}/third-party/imgui $ENV{REALSENSE_ROOT} ${EIGEN3_INCLUDE_DIR} ${Pangolin_INCLUDE_DIRS} ${Boost_INCLUDE_DIRS})
