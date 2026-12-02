@@ -1,5 +1,5 @@
 //
-// Created by Hasan on 11/30/26.
+// Created by Hasan on 11/10/26.
 //
 
 #include "GraphicTool.h"
@@ -11,12 +11,12 @@
 using namespace std;
 using namespace Log;
 
-depth_cam_3_dof::GraphicTool::GraphicTool(DepthCam3DofSLAM *depth_cam_3dof_slam)
+depth_cam_ekf::GraphicTool::GraphicTool(DepthCamSLAM *depth_cam_slam)
   : kQR0_(0.0, 0.0, 1.0, 0.0), kMoveClippingPlaneFactor_(0.999999),
     kSemiInfiniteLineLength_(10.0), kCovariancesNumberOfSigma_(3),
     kDrawNOverlappingEllipses_(10)
 {
-    depth_cam_3dof_slam_ptr_ = depth_cam_3dof_slam;
+    depth_cam_slam_ptr_ = depth_cam_slam;
 
     xmin_ = xmax_ = ymin_ = ymax_ = zmin_ = zmax_ = 0.0;
 
@@ -27,14 +27,14 @@ depth_cam_3_dof::GraphicTool::GraphicTool(DepthCam3DofSLAM *depth_cam_3dof_slam)
     bInitialised = false;
 }
 
-depth_cam_3_dof::GraphicTool::~GraphicTool()
+depth_cam_ekf::GraphicTool::~GraphicTool()
 {
     gluDeleteQuadric(sphere_quad_);
     gluDeleteQuadric(cylinder_quad_);
     gluDeleteQuadric(circle_quad_);
 }
 
-void depth_cam_3_dof::GraphicTool::Init()
+void depth_cam_ekf::GraphicTool::Init()
 {
 
     // Set up light and model surface properties
@@ -85,7 +85,7 @@ void depth_cam_3_dof::GraphicTool::Init()
     bInitialised = true;
 }
 
-void depth_cam_3_dof::GraphicTool::Draw3dScene(const bool &chk_display_trajectory,
+void depth_cam_ekf::GraphicTool::Draw3dScene(const bool &chk_display_trajectory,
                                              const bool &chk_display_3d_features,
                                              const bool &chk_display_3d_uncertainties)
 {
@@ -115,31 +115,31 @@ void depth_cam_3_dof::GraphicTool::Draw3dScene(const bool &chk_display_trajector
 
     glPushAttrib(GL_ALL_ATTRIB_BITS);
 
-    depth_cam_3dof_slam_ptr_->motion_model_->func_xp(depth_cam_3dof_slam_ptr_->xv_);
-    depth_cam_3dof_slam_ptr_->motion_model_->func_r(depth_cam_3dof_slam_ptr_->motion_model_->xpRES_);
-    depth_cam_3dof_slam_ptr_->motion_model_->func_q(depth_cam_3dof_slam_ptr_->motion_model_->xpRES_);
+    depth_cam_slam_ptr_->motion_model_->func_xp(depth_cam_slam_ptr_->xv_);
+    depth_cam_slam_ptr_->motion_model_->func_r(depth_cam_slam_ptr_->motion_model_->xpRES_);
+    depth_cam_slam_ptr_->motion_model_->func_q(depth_cam_slam_ptr_->motion_model_->xpRES_);
 
-    Eigen::Quaterniond qWO = depth_cam_3dof_slam_ptr_->motion_model_->qRES_ * kQR0_;
-    Eigen::Vector3d r_local = depth_cam_3dof_slam_ptr_->motion_model_->rRES_;
+    Eigen::Quaterniond qWO = depth_cam_slam_ptr_->motion_model_->qRES_ * kQR0_;
+    Eigen::Vector3d r_local = depth_cam_slam_ptr_->motion_model_->rRES_;
 
 
     DrawCamera(r_local, qWO);
     UpdateDrawingDimension(r_local);
 
     if (chk_display_trajectory) {
-        DrawCameraTrajectory(depth_cam_3dof_slam_ptr_->trajectory_store_);
+        DrawCameraTrajectory(depth_cam_slam_ptr_->trajectory_store_);
     }
 
     if (chk_display_3d_features || chk_display_3d_uncertainties) {
-        for (vector<Feature *>::const_iterator it = depth_cam_3dof_slam_ptr_->feature_list_.begin();
-            it != depth_cam_3dof_slam_ptr_->feature_list_.end(); ++it) {
+        for (vector<Feature *>::const_iterator it = depth_cam_slam_ptr_->feature_list_.begin();
+            it != depth_cam_slam_ptr_->feature_list_.end(); ++it) {
 
             (*it)->feature_model_->func_yigraphics_and_Pyiyigraphics((*it)->y_, (*it)->Pyy_);
             // log(Level::DEBUG, "robot: (%.2f, %.2f, %.2f) feature: (%.2f, %.2f, %.2f)"
-            //     , depth_cam_3dof_slam_ptr_->motion_model_->xpRES_(0), depth_cam_3dof_slam_ptr_->motion_model_->xpRES_(1), depth_cam_3dof_slam_ptr_->motion_model_->xpRES_(2), (*it)->y_(0), (*it)->y_(1), (*it)->y_(2));
+            //     , depth_cam_slam_ptr_->motion_model_->xpRES_(0), depth_cam_slam_ptr_->motion_model_->xpRES_(1), depth_cam_slam_ptr_->motion_model_->xpRES_(2), (*it)->y_(0), (*it)->y_(1), (*it)->y_(2));
 
             // log(Level::DEBUG, "yy: (%.2f, %.2f, %.2f)", (*it)->feature_model_->PyiyigraphicsRES_(0, 0), (*it)->feature_model_->PyiyigraphicsRES_(1, 1), (*it)->feature_model_->PyiyigraphicsRES_(2, 2));
-            // SetFeatureColour((*it)->selected_flag_, (*it)->successful_measurement_flag_, depth_cam_3dof_slam_ptr_->marked_feature_label_ == int((*it)->label_));
+            // SetFeatureColour((*it)->selected_flag_, (*it)->successful_measurement_flag_, depth_cam_slam_ptr_->marked_feature_label_ == int((*it)->label_));
 
             if (chk_display_3d_features) {
                 if ((*it)->is_initialised_) {
@@ -168,7 +168,7 @@ void depth_cam_3_dof::GraphicTool::Draw3dScene(const bool &chk_display_trajector
     glPopAttrib();
 }
 
-void depth_cam_3_dof::GraphicTool::DrawAR(cv::Mat frame,
+void depth_cam_ekf::GraphicTool::DrawAR(cv::Mat frame,
                                         const bool &chk_rectify_image_display,
                                         const bool &chk_display_trajectory,
                                         const bool &chk_display_3d_features,
@@ -215,19 +215,19 @@ void depth_cam_3_dof::GraphicTool::DrawAR(cv::Mat frame,
 
 }
 
-void depth_cam_3_dof::GraphicTool::DrawRectifiedAR(cv::Mat frame,
+void depth_cam_ekf::GraphicTool::DrawRectifiedAR(cv::Mat frame,
                                                  const bool &chk_display_trajectory,
                                                  const bool &chk_display_3d_features,
                                                  const bool &chk_display_3d_uncertainties)
 {
-    Eigen::Vector3d     r_local = depth_cam_3dof_slam_ptr_->motion_model_->rRES_;
-    Eigen::Quaterniond  qWR = depth_cam_3dof_slam_ptr_->motion_model_->qRES_;
+    Eigen::Vector3d     r_local = depth_cam_slam_ptr_->motion_model_->rRES_;
+    Eigen::Quaterniond  qWR = depth_cam_slam_ptr_->motion_model_->qRES_;
 
     // need to reset these to decrease axes accordingly
     xmin_ = xmax_ = ymin_ = ymax_ = zmin_ = zmax_ = 0.0;
 
     if (chk_display_trajectory) {
-        DrawCameraTrajectory(depth_cam_3dof_slam_ptr_->trajectory_store_);
+        DrawCameraTrajectory(depth_cam_slam_ptr_->trajectory_store_);
     }
 
     if (chk_display_3d_features || chk_display_3d_uncertainties) {
@@ -236,13 +236,13 @@ void depth_cam_3_dof::GraphicTool::DrawRectifiedAR(cv::Mat frame,
         glTranslatef(r_local(0), r_local(1), r_local(2));
         RotateDrawingPosition(qWR);
 
-        for (vector<Feature *>::const_iterator it = depth_cam_3dof_slam_ptr_->feature_list_.begin();
-            it != depth_cam_3dof_slam_ptr_->feature_list_.end(); ++it) {
-        SetFeatureColour((*it)->selected_flag_, (*it)->successful_measurement_flag_, depth_cam_3dof_slam_ptr_->marked_feature_label_ == (*it)->label_);
+        for (vector<Feature *>::const_iterator it = depth_cam_slam_ptr_->feature_list_.begin();
+            it != depth_cam_slam_ptr_->feature_list_.end(); ++it) {
+        SetFeatureColour((*it)->selected_flag_, (*it)->successful_measurement_flag_, depth_cam_slam_ptr_->marked_feature_label_ == (*it)->label_);
 
         // Form state and covariance for drawing
         (*it)->feature_model_->func_zeroedyigraphics_and_Pzeroedyigraphics(
-                (*it)->y_, depth_cam_3dof_slam_ptr_->xv_, depth_cam_3dof_slam_ptr_->Pxx_, (*it)->Pxy_, (*it)->Pyy_);
+                (*it)->y_, depth_cam_slam_ptr_->xv_, depth_cam_slam_ptr_->Pxx_, (*it)->Pxy_, (*it)->Pyy_);
 
         if (chk_display_3d_features) {
             if((*it)->is_initialised_) {
@@ -278,30 +278,30 @@ void depth_cam_3_dof::GraphicTool::DrawRectifiedAR(cv::Mat frame,
     }
 }
 
-void depth_cam_3_dof::GraphicTool::DrawRawAR(cv::Mat frame,
+void depth_cam_ekf::GraphicTool::DrawRawAR(cv::Mat frame,
                                            const bool &chk_display_2d_descriptors,
                                            const bool &chk_display_2d_search_regions,
                                            const bool &chk_display_initialisation)
 {
-    depth_cam_3dof_slam_ptr_->motion_model_->func_xp(depth_cam_3dof_slam_ptr_->xv_);
-    depth_cam_3dof_slam_ptr_->motion_model_->func_dxp_by_dxv(depth_cam_3dof_slam_ptr_->xv_);
+    depth_cam_slam_ptr_->motion_model_->func_xp(depth_cam_slam_ptr_->xv_);
+    depth_cam_slam_ptr_->motion_model_->func_dxp_by_dxv(depth_cam_slam_ptr_->xv_);
 
     if (chk_display_2d_descriptors || chk_display_2d_search_regions) {
 
-        for (vector<Feature *>::const_iterator it = depth_cam_3dof_slam_ptr_->feature_list_.begin();
-            it != depth_cam_3dof_slam_ptr_->feature_list_.end(); ++it) {
+        for (vector<Feature *>::const_iterator it = depth_cam_slam_ptr_->feature_list_.begin();
+            it != depth_cam_slam_ptr_->feature_list_.end(); ++it) {
 
-            SetFeatureColour((*it)->selected_flag_, (*it)->successful_measurement_flag_, depth_cam_3dof_slam_ptr_->marked_feature_label_ == int((*it)->label_));
+            SetFeatureColour((*it)->selected_flag_, (*it)->successful_measurement_flag_, depth_cam_slam_ptr_->marked_feature_label_ == int((*it)->label_));
 
             if ((*it)->is_initialised_) {
-                depth_cam_3dof_slam_ptr_->feature_model_->func_hi_and_dhi_by_dxp_and_dhi_by_dyi(
-                    (*it)->y_, depth_cam_3dof_slam_ptr_->motion_model_->xpRES_);
-                depth_cam_3dof_slam_ptr_->feature_model_->func_zeroedyigraphics_and_Pzeroedyigraphics(
-                    (*it)->y_, depth_cam_3dof_slam_ptr_->xv_, depth_cam_3dof_slam_ptr_->Pxx_, (*it)->Pxy_, (*it)->Pyy_);
+                depth_cam_slam_ptr_->feature_model_->func_hi_and_dhi_by_dxp_and_dhi_by_dyi(
+                    (*it)->y_, depth_cam_slam_ptr_->motion_model_->xpRES_);
+                depth_cam_slam_ptr_->feature_model_->func_zeroedyigraphics_and_Pzeroedyigraphics(
+                    (*it)->y_, depth_cam_slam_ptr_->xv_, depth_cam_slam_ptr_->Pxx_, (*it)->Pxy_, (*it)->Pyy_);
 
                 // Only draw 2D stuff if z>0 (or we get some nasty loop-around
                 // drawing of features behind the camera)
-                if (depth_cam_3dof_slam_ptr_->feature_model_->zeroedyigraphicsRES_(2) > 0) {
+                if (depth_cam_slam_ptr_->feature_model_->zeroedyigraphicsRES_(2) > 0) {
 
                     // Draw search regions
                     if (chk_display_2d_search_regions) {
@@ -330,8 +330,8 @@ void depth_cam_3_dof::GraphicTool::DrawRawAR(cv::Mat frame,
                         }
                         else {
                             // Otherwise current estimated position after update
-                            draw_patch_x = depth_cam_3dof_slam_ptr_->feature_model_->hiRES_(0);
-                            draw_patch_y = depth_cam_3dof_slam_ptr_->feature_model_->hiRES_(1);
+                            draw_patch_x = depth_cam_slam_ptr_->feature_model_->hiRES_(0);
+                            draw_patch_y = depth_cam_slam_ptr_->feature_model_->hiRES_(1);
                         }
 
                         DrawDescriptors(draw_patch_x, draw_patch_y, (*it)->patch_, (*it)->label_ + 1);
@@ -347,16 +347,16 @@ void depth_cam_3_dof::GraphicTool::DrawRawAR(cv::Mat frame,
     }
 
     if (chk_display_initialisation) {
-        //log(Level::DEBUG, "uu: %d vv: %d depth: %.2f", depth_cam_3dof_slam_ptr_->uu_, depth_cam_3dof_slam_ptr_->vv_, depth_cam_3dof_slam_ptr_->dd_);
-        Draw2DInitialisationBoxes(depth_cam_3dof_slam_ptr_->location_selected_flag_,
-                                depth_cam_3dof_slam_ptr_->init_feature_search_region_defined_flag_,
-                                depth_cam_3dof_slam_ptr_->uu_,
-                                depth_cam_3dof_slam_ptr_->vv_,
-                                depth_cam_3dof_slam_ptr_->init_feature_search_ustart_,
-                                depth_cam_3dof_slam_ptr_->init_feature_search_vstart_,
-                                depth_cam_3dof_slam_ptr_->init_feature_search_ufinish_,
-                                depth_cam_3dof_slam_ptr_->init_feature_search_vfinish_,
-                                depth_cam_3dof_slam_ptr_->kBoxSize_);
+        //log(Level::DEBUG, "uu: %d vv: %d depth: %.2f", depth_cam_slam_ptr_->uu_, depth_cam_slam_ptr_->vv_, depth_cam_slam_ptr_->dd_);
+        Draw2DInitialisationBoxes(depth_cam_slam_ptr_->location_selected_flag_,
+                                depth_cam_slam_ptr_->init_feature_search_region_defined_flag_,
+                                depth_cam_slam_ptr_->uu_,
+                                depth_cam_slam_ptr_->vv_,
+                                depth_cam_slam_ptr_->init_feature_search_ustart_,
+                                depth_cam_slam_ptr_->init_feature_search_vstart_,
+                                depth_cam_slam_ptr_->init_feature_search_ufinish_,
+                                depth_cam_slam_ptr_->init_feature_search_vfinish_,
+                                depth_cam_slam_ptr_->kBoxSize_);
     }
 
     if(!frame.empty()) {
@@ -364,7 +364,7 @@ void depth_cam_3_dof::GraphicTool::DrawRawAR(cv::Mat frame,
     }
 }
 
-void depth_cam_3_dof::GraphicTool::DrawCamera(const Eigen::Vector3d &r_w, const Eigen::Quaterniond &q_wr)
+void depth_cam_ekf::GraphicTool::DrawCamera(const Eigen::Vector3d &r_w, const Eigen::Quaterniond &q_wr)
 {
     // All distances in metres
     static const float  height      = 0.054;
@@ -462,7 +462,7 @@ void depth_cam_3_dof::GraphicTool::DrawCamera(const Eigen::Vector3d &r_w, const 
 }
 
 // Draw a trajectory.
-void depth_cam_3_dof::GraphicTool::DrawCameraTrajectory(const vector<Eigen::Vector3d> &trajectory_store)
+void depth_cam_ekf::GraphicTool::DrawCameraTrajectory(const vector<Eigen::Vector3d> &trajectory_store)
 {
     glColor4f(1.0f, 1.0f, 0.0f, 0.0f);
 
@@ -481,7 +481,7 @@ void depth_cam_3_dof::GraphicTool::DrawCameraTrajectory(const vector<Eigen::Vect
     }
 }
 
-void depth_cam_3_dof::GraphicTool::DrawEstimatedSemiInfiniteLine(const Eigen::VectorXd &yigraphics, const double line_length, const int name_to_draw)
+void depth_cam_ekf::GraphicTool::DrawEstimatedSemiInfiniteLine(const Eigen::VectorXd &yigraphics, const double line_length, const int name_to_draw)
 {
     // Semi-infinite line representation is end point and normalised
     // direction vector yigraphics = (x, y, z, hhatx, hhaty, hhatz)
@@ -509,7 +509,7 @@ void depth_cam_3_dof::GraphicTool::DrawEstimatedSemiInfiniteLine(const Eigen::Ve
 
 }
 
-void depth_cam_3_dof::GraphicTool::DrawAxes()
+void depth_cam_ekf::GraphicTool::DrawAxes()
 {
     glDisable(GL_LIGHT0);
     glDisable(GL_LIGHTING);
@@ -607,7 +607,7 @@ void depth_cam_3_dof::GraphicTool::DrawAxes()
     glEnable(GL_LIGHT0);
 }
 
-void depth_cam_3_dof::GraphicTool::DrawDescriptors(double draw_patch_x, double draw_patch_y,
+void depth_cam_ekf::GraphicTool::DrawDescriptors(double draw_patch_x, double draw_patch_y,
                                                  const cv::Mat &patch, const int name_to_draw)
 {
     if (selection_mode_)
@@ -615,12 +615,12 @@ void depth_cam_3_dof::GraphicTool::DrawDescriptors(double draw_patch_x, double d
 
     DrawPatch(draw_patch_x, draw_patch_y, patch);
     Draw2DRectangle(draw_patch_x, draw_patch_y,
-                    depth_cam_3dof_slam_ptr_->kBoxSize_ + 2, depth_cam_3dof_slam_ptr_->kBoxSize_ + 2);
+                    depth_cam_slam_ptr_->kBoxSize_ + 2, depth_cam_slam_ptr_->kBoxSize_ + 2);
 
     glLoadName(0);
 }
 
-void depth_cam_3_dof::GraphicTool::DrawPatch(const double u, const double v, const cv::Mat &patch)
+void depth_cam_ekf::GraphicTool::DrawPatch(const double u, const double v, const cv::Mat &patch)
 {
     glDisable(GL_COLOR_MATERIAL);
     glDisable(GL_LIGHTING);
@@ -704,14 +704,14 @@ void depth_cam_3_dof::GraphicTool::DrawPatch(const double u, const double v, con
 // @param feature_init_info_vector The partially-initialised features (TODO: Why
 // is this not just taken from scene?)
 // @param fp The particular feature to draw
-void depth_cam_3_dof::GraphicTool::Draw2DPartiallyInitialisedLineEllipses(Feature *fp)
+void depth_cam_ekf::GraphicTool::Draw2DPartiallyInitialisedLineEllipses(Feature *fp)
 {
     // // Find this particular feature in the list of information about
     // // partially-initalised features.
     // vector<FeatureInitInfo>::const_iterator feat;
     //
-    // for (feat = depth_cam_3dof_slam_ptr_->feature_init_info_vector_.begin();
-    //     feat != depth_cam_3dof_slam_ptr_->feature_init_info_vector_.end(); ++feat) {
+    // for (feat = depth_cam_slam_ptr_->feature_init_info_vector_.begin();
+    //     feat != depth_cam_slam_ptr_->feature_init_info_vector_.end(); ++feat) {
     //     if (feat->fp_ == fp)
     //     break;
     // }
@@ -734,27 +734,27 @@ void depth_cam_3_dof::GraphicTool::Draw2DPartiallyInitialisedLineEllipses(Featur
     //     else {
     //     draw_counter = 1;
     //
-    //     depth_cam_3dof_slam_ptr_->motion_model_->func_xp(depth_cam_3dof_slam_ptr_->xv_);
+    //     depth_cam_slam_ptr_->motion_model_->func_xp(depth_cam_slam_ptr_->xv_);
     //
     //     Eigen::VectorXd lambda_vector = it->lambda_;
     //
-    //     depth_cam_3dof_slam_ptr_->part_feature_model_->func_hpi_and_dhpi_by_dxp_and_dhpi_by_dyi(
-    //             fp->y_, depth_cam_3dof_slam_ptr_->motion_model_->xpRES_, lambda_vector);
+    //     depth_cam_slam_ptr_->part_feature_model_->func_hpi_and_dhpi_by_dxp_and_dhpi_by_dyi(
+    //             fp->y_, depth_cam_slam_ptr_->motion_model_->xpRES_, lambda_vector);
     //
-    //     Eigen::VectorXd local_hpi = depth_cam_3dof_slam_ptr_->part_feature_model_->hpiRES_;
-    //     Eigen::MatrixXd local_dhpi_by_dyi = depth_cam_3dof_slam_ptr_->part_feature_model_->dhpi_by_dyiRES_;
+    //     Eigen::VectorXd local_hpi = depth_cam_slam_ptr_->part_feature_model_->hpiRES_;
+    //     Eigen::MatrixXd local_dhpi_by_dyi = depth_cam_slam_ptr_->part_feature_model_->dhpi_by_dyiRES_;
     //
-    //     depth_cam_3dof_slam_ptr_->motion_model_->func_dxp_by_dxv(depth_cam_3dof_slam_ptr_->xv_);
+    //     depth_cam_slam_ptr_->motion_model_->func_dxp_by_dxv(depth_cam_slam_ptr_->xv_);
     //
     //     Eigen::MatrixXd local_dhpi_by_dxv =
-    //         depth_cam_3dof_slam_ptr_->part_feature_model_->dhpi_by_dxpRES_ *
-    //         depth_cam_3dof_slam_ptr_->motion_model_->dxp_by_dxvRES_;
+    //         depth_cam_slam_ptr_->part_feature_model_->dhpi_by_dxpRES_ *
+    //         depth_cam_slam_ptr_->motion_model_->dxp_by_dxvRES_;
     //
     //     fp->feature_model_->func_Ri(local_hpi);
     //
     //     Eigen::MatrixXd local_Ri = fp->feature_model_->RiRES_;
     //
-    //     fp->feature_model_->func_Si(depth_cam_3dof_slam_ptr_->Pxx_, fp->Pxy_, fp->Pyy_,
+    //     fp->feature_model_->func_Si(depth_cam_slam_ptr_->Pxx_, fp->Pxy_, fp->Pyy_,
     //                                 local_dhpi_by_dxv, local_dhpi_by_dyi, local_Ri);
     //
     //     // Draw ellipses with brightness determined by probability
@@ -774,7 +774,7 @@ void depth_cam_3_dof::GraphicTool::Draw2DPartiallyInitialisedLineEllipses(Featur
 // @param init_feature_search_vstart The y-start of the automatic search region
 // @param init_feature_search_ufinish The x-finish of the automatic search region
 // @param init_feature_search_yfinish The y-finish of the automatic search region
-void depth_cam_3_dof::GraphicTool::Draw2DInitialisationBoxes(const bool location_selected_flag,
+void depth_cam_ekf::GraphicTool::Draw2DInitialisationBoxes(const bool location_selected_flag,
                                                            const bool init_feature_search_region_defined_flag,
                                                            const unsigned int uu, unsigned int vv,
                                                            const unsigned int init_feature_search_ustart,
@@ -799,7 +799,7 @@ void depth_cam_3_dof::GraphicTool::Draw2DInitialisationBoxes(const bool location
     }
 }
 
-void depth_cam_3_dof::GraphicTool::DrawFrame(const cv::Mat &frame, const double zC, const bool rectified)
+void depth_cam_ekf::GraphicTool::DrawFrame(const cv::Mat &frame, const double zC, const bool rectified)
 {
     // Orientation of screen is same as camera orientation
     // Position of screen in world frame: rW = cW + rcW
@@ -807,38 +807,38 @@ void depth_cam_3_dof::GraphicTool::DrawFrame(const cv::Mat &frame, const double 
     // Vector from camera to screen in camera frame
     Eigen::Vector3d rcC;
 
-    rcC << (double(depth_cam_3dof_slam_ptr_->camera_->width_) / 2.0 -
-            double(depth_cam_3dof_slam_ptr_->camera_->centre_(0))) *
-            zC / depth_cam_3dof_slam_ptr_->camera_->fku_,
+    rcC << (double(depth_cam_slam_ptr_->camera_->width_) / 2.0 -
+            double(depth_cam_slam_ptr_->camera_->centre_(0))) *
+            zC / depth_cam_slam_ptr_->camera_->fku_,
 
-            -(double(depth_cam_3dof_slam_ptr_->camera_->height_) / 2.0 -
-                double(depth_cam_3dof_slam_ptr_->camera_->centre_(1))) *
-            zC / depth_cam_3dof_slam_ptr_->camera_->fkv_,
+            -(double(depth_cam_slam_ptr_->camera_->height_) / 2.0 -
+                double(depth_cam_slam_ptr_->camera_->centre_(1))) *
+            zC / depth_cam_slam_ptr_->camera_->fkv_,
 
             -zC;
 
-    Eigen::Quaterniond  qWO = depth_cam_3dof_slam_ptr_->motion_model_->qRES_ * kQR0_;
-    Eigen::Vector3d     rW = depth_cam_3dof_slam_ptr_->motion_model_->rRES_ + qWO.toRotationMatrix() * rcC;
+    Eigen::Quaterniond  qWO = depth_cam_slam_ptr_->motion_model_->qRES_ * kQR0_;
+    Eigen::Vector3d     rW = depth_cam_slam_ptr_->motion_model_->rRES_ + qWO.toRotationMatrix() * rcC;
 
-    if (!rectified || (depth_cam_3dof_slam_ptr_->camera_->kd1_ == 0.0)) {
+    if (!rectified || (depth_cam_slam_ptr_->camera_->kd1_ == 0.0)) {
         DrawTexturedRectangle(rW,
                             qWO,
-                            double(depth_cam_3dof_slam_ptr_->camera_->width_) * zC / depth_cam_3dof_slam_ptr_->camera_->fku_,
-                            double(depth_cam_3dof_slam_ptr_->camera_->height_) * zC / depth_cam_3dof_slam_ptr_->camera_->fkv_,
+                            double(depth_cam_slam_ptr_->camera_->width_) * zC / depth_cam_slam_ptr_->camera_->fku_,
+                            double(depth_cam_slam_ptr_->camera_->height_) * zC / depth_cam_slam_ptr_->camera_->fkv_,
                             frame);
     }
     else {
         DrawDistortedTexturedRectangle(rW,
                                     qWO,
-                                    double(depth_cam_3dof_slam_ptr_->camera_->width_) * zC / depth_cam_3dof_slam_ptr_->camera_->fku_,
-                                    double(depth_cam_3dof_slam_ptr_->camera_->height_) * zC / depth_cam_3dof_slam_ptr_->camera_->fkv_,
+                                    double(depth_cam_slam_ptr_->camera_->width_) * zC / depth_cam_slam_ptr_->camera_->fku_,
+                                    double(depth_cam_slam_ptr_->camera_->height_) * zC / depth_cam_slam_ptr_->camera_->fkv_,
                                     frame,
-                                    -depth_cam_3dof_slam_ptr_->camera_->kd1_,
-                                    depth_cam_3dof_slam_ptr_->camera_->centre_);
+                                    -depth_cam_slam_ptr_->camera_->kd1_,
+                                    depth_cam_slam_ptr_->camera_->centre_);
     }
 }
 
-void depth_cam_3_dof::GraphicTool::DrawTexturedRectangle(const Eigen::Vector3d rW,
+void depth_cam_ekf::GraphicTool::DrawTexturedRectangle(const Eigen::Vector3d rW,
                                                        const Eigen::Quaterniond qWO,
                                                        const double rectangle_width,
                                                        const double rectangle_height,
@@ -927,7 +927,7 @@ void depth_cam_3_dof::GraphicTool::DrawTexturedRectangle(const Eigen::Vector3d r
     glEnable(GL_COLOR_MATERIAL);
 }
 
-void depth_cam_3_dof::GraphicTool::DrawDistortedTexturedRectangle(const Eigen::Vector3d rW,
+void depth_cam_ekf::GraphicTool::DrawDistortedTexturedRectangle(const Eigen::Vector3d rW,
                                                                 const Eigen::Quaterniond qWO,
                                                                 const double rectangle_width,
                                                                 const double rectangle_height,
@@ -1065,7 +1065,7 @@ void depth_cam_3_dof::GraphicTool::DrawDistortedTexturedRectangle(const Eigen::V
 }
 
 // Get the first power of 2 greater than or equal to number
-unsigned int depth_cam_3_dof::GraphicTool::GetNextPowerOf2(const unsigned int number)
+unsigned int depth_cam_ekf::GraphicTool::GetNextPowerOf2(const unsigned int number)
 {
     // Note that the iterative version (below) is *MUCH* faster than
     // taking logs for small powers of 2 (ie. sizes and the like). For
@@ -1085,7 +1085,7 @@ unsigned int depth_cam_3_dof::GraphicTool::GetNextPowerOf2(const unsigned int nu
     return  testnum;
 }
 
-Eigen::Vector2d depth_cam_3_dof::GraphicTool::UndistortPoint(const double kappa,
+Eigen::Vector2d depth_cam_ekf::GraphicTool::UndistortPoint(const double kappa,
                                                            const Eigen::Vector2d& source_point,
                                                            const Eigen::Vector2d& distortion_centre)
 {
@@ -1104,7 +1104,7 @@ Eigen::Vector2d depth_cam_3_dof::GraphicTool::UndistortPoint(const double kappa,
     return  dest_point;
 }
 
-void depth_cam_3_dof::GraphicTool::DrawCylinder(const double radius, const double height, const bool drawends)
+void depth_cam_ekf::GraphicTool::DrawCylinder(const double radius, const double height, const bool drawends)
 {
     gluCylinder(cylinder_quad_, radius, radius, height, 20, 4);
 
@@ -1118,7 +1118,7 @@ void depth_cam_3_dof::GraphicTool::DrawCylinder(const double radius, const doubl
     }
 }
 
-void depth_cam_3_dof::GraphicTool::DrawCone(const double bottomradius, const double topradius, const double height)
+void depth_cam_ekf::GraphicTool::DrawCone(const double bottomradius, const double topradius, const double height)
 {
     gluCylinder(cylinder_quad_, bottomradius, topradius, height, 20, 4);
 }
@@ -1126,7 +1126,7 @@ void depth_cam_3_dof::GraphicTool::DrawCone(const double bottomradius, const dou
 // This function is based on
 //  - SceneLib 1.0 written by Dr. Andrew Davison and originally licensed under LGPL
 //  - VW34 developed at Oxford's Active Vision Lab and originally licensed under LGPL
-void depth_cam_3_dof::GraphicTool::DrawCurve(float width, float curveheight, int m, int n)
+void depth_cam_ekf::GraphicTool::DrawCurve(float width, float curveheight, int m, int n)
 {
     const float         curve = m*curveheight;
     static const float  frac = 0.7;
@@ -1162,7 +1162,7 @@ void depth_cam_3_dof::GraphicTool::DrawCurve(float width, float curveheight, int
     glEnd();
 }
 
-void depth_cam_3_dof::GraphicTool::DrawCurveLid(float width, float curveheight, float depth, int m)
+void depth_cam_ekf::GraphicTool::DrawCurveLid(float width, float curveheight, float depth, int m)
 {
     const float         curve = m*curveheight;
     static const float  frac = 0.7;
@@ -1200,7 +1200,7 @@ void depth_cam_3_dof::GraphicTool::DrawCurveLid(float width, float curveheight, 
     glEnd();
 }
 
-void depth_cam_3_dof::GraphicTool::DrawLine(const Eigen::Vector3d &r0, Eigen::Vector3d &r1)
+void depth_cam_ekf::GraphicTool::DrawLine(const Eigen::Vector3d &r0, Eigen::Vector3d &r1)
 {
     glDisable(GL_LIGHT0);
     glDisable(GL_LIGHTING);
@@ -1214,7 +1214,7 @@ void depth_cam_3_dof::GraphicTool::DrawLine(const Eigen::Vector3d &r0, Eigen::Ve
     glEnable(GL_LIGHT0);
 }
 
-void depth_cam_3_dof::GraphicTool::DrawPoint(const Eigen::Vector3d &r0, const int name)
+void depth_cam_ekf::GraphicTool::DrawPoint(const Eigen::Vector3d &r0, const int name)
 {
     if (selection_mode_)
         glLoadName(GLuint(name));
@@ -1234,7 +1234,7 @@ void depth_cam_3_dof::GraphicTool::DrawPoint(const Eigen::Vector3d &r0, const in
     glLoadName(0);
 }
 
-void depth_cam_3_dof::GraphicTool::DrawCovariance(const Eigen::VectorXd rW,
+void depth_cam_ekf::GraphicTool::DrawCovariance(const Eigen::VectorXd rW,
                                  const Eigen::MatrixXd Prr,
                                  const double number_of_sigma,
                                  const int name)
@@ -1268,7 +1268,7 @@ void depth_cam_3_dof::GraphicTool::DrawCovariance(const Eigen::VectorXd rW,
     glLoadName(0);
 }
 
-void depth_cam_3_dof::GraphicTool::Draw2DCovariance(const double u, const double v,
+void depth_cam_ekf::GraphicTool::Draw2DCovariance(const double u, const double v,
                                    const Eigen::Matrix2d &P,
                                    const double number_of_sigma,
                                    const double ring_thickness)
@@ -1301,7 +1301,7 @@ void depth_cam_3_dof::GraphicTool::Draw2DCovariance(const double u, const double
     Draw2DEnd();
 }
 
-void depth_cam_3_dof::GraphicTool::DrawNumber(const double number)
+void depth_cam_ekf::GraphicTool::DrawNumber(const double number)
 {
     char  number_label[100];
     char  *digit_pointer;
@@ -1314,7 +1314,7 @@ void depth_cam_3_dof::GraphicTool::DrawNumber(const double number)
     }
 }
 
-void depth_cam_3_dof::GraphicTool::Draw2DRectangle(const double u, const double v, const double width, const double height)
+void depth_cam_ekf::GraphicTool::Draw2DRectangle(const double u, const double v, const double width, const double height)
 {
     Draw2DBegin(u, v);
 
@@ -1332,7 +1332,7 @@ void depth_cam_3_dof::GraphicTool::Draw2DRectangle(const double u, const double 
     Draw2DEnd();
 }
 
-void depth_cam_3_dof::GraphicTool::RotateDrawingPosition(const Eigen::Quaterniond &qON)
+void depth_cam_ekf::GraphicTool::RotateDrawingPosition(const Eigen::Quaterniond &qON)
 {
     glMatrixMode(GL_MODELVIEW);
 
@@ -1344,7 +1344,7 @@ void depth_cam_3_dof::GraphicTool::RotateDrawingPosition(const Eigen::Quaternion
     }
 }
 
-void depth_cam_3_dof::GraphicTool::SetFeatureColour(const bool selected_flag, const bool successful_measurement_flag, const bool marked_flag)
+void depth_cam_ekf::GraphicTool::SetFeatureColour(const bool selected_flag, const bool successful_measurement_flag, const bool marked_flag)
 {
     if (marked_flag) {
         // Marked feature green
@@ -1366,7 +1366,7 @@ void depth_cam_3_dof::GraphicTool::SetFeatureColour(const bool selected_flag, co
     }
 }
 
-void depth_cam_3_dof::GraphicTool::Draw2DBegin(double u, double v)
+void depth_cam_ekf::GraphicTool::Draw2DBegin(double u, double v)
 {
     glDisable(GL_LIGHTING);
     glDisable(GL_LIGHT0);
@@ -1382,7 +1382,7 @@ void depth_cam_3_dof::GraphicTool::Draw2DBegin(double u, double v)
     Set2DDrawingPosition(u, v);
 }
 
-void depth_cam_3_dof::GraphicTool::Draw2DEnd()
+void depth_cam_ekf::GraphicTool::Draw2DEnd()
 {
     glMatrixMode(GL_MODELVIEW);
     glPopMatrix();
@@ -1390,7 +1390,7 @@ void depth_cam_3_dof::GraphicTool::Draw2DEnd()
     glPopMatrix();
 }
 
-void depth_cam_3_dof::GraphicTool::Set2DDrawingPosition(const double u, const double v)
+void depth_cam_ekf::GraphicTool::Set2DDrawingPosition(const double u, const double v)
 {
     // Set a drawing position and scale on the near clipping plane so that
     // things can be drawn in camera coordinates.
@@ -1408,28 +1408,28 @@ void depth_cam_3_dof::GraphicTool::Set2DDrawingPosition(const double u, const do
     }
 
     // Perspective projection
-    glFrustum(kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->xL_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->xR_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->yB_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->yT_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->kNear_,
-                depth_cam_3dof_slam_ptr_->camera_->kFar_);
+    glFrustum(kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->xL_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->xR_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->yB_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->yT_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->kNear_,
+                depth_cam_slam_ptr_->camera_->kFar_);
 
     // Now make transformation to clipping plane
     // Perspective projection
-    glTranslatef((u - depth_cam_3dof_slam_ptr_->camera_->centre_(0)) * depth_cam_3dof_slam_ptr_->camera_->kNear_ / depth_cam_3dof_slam_ptr_->camera_->fku_,
-                (depth_cam_3dof_slam_ptr_->camera_->centre_(1) - v) * depth_cam_3dof_slam_ptr_->camera_->kNear_ / depth_cam_3dof_slam_ptr_->camera_->fkv_,
-                -depth_cam_3dof_slam_ptr_->camera_->kNear_);
-    glScalef(depth_cam_3dof_slam_ptr_->camera_->kNear_ / depth_cam_3dof_slam_ptr_->camera_->fku_,
-            -depth_cam_3dof_slam_ptr_->camera_->kNear_ / depth_cam_3dof_slam_ptr_->camera_->fkv_, 1.0);
+    glTranslatef((u - depth_cam_slam_ptr_->camera_->centre_(0)) * depth_cam_slam_ptr_->camera_->kNear_ / depth_cam_slam_ptr_->camera_->fku_,
+                (depth_cam_slam_ptr_->camera_->centre_(1) - v) * depth_cam_slam_ptr_->camera_->kNear_ / depth_cam_slam_ptr_->camera_->fkv_,
+                -depth_cam_slam_ptr_->camera_->kNear_);
+    glScalef(depth_cam_slam_ptr_->camera_->kNear_ / depth_cam_slam_ptr_->camera_->fku_,
+            -depth_cam_slam_ptr_->camera_->kNear_ / depth_cam_slam_ptr_->camera_->fkv_, 1.0);
 
     // Also set the raster position for drawing text
-    glRasterPos3f((u - depth_cam_3dof_slam_ptr_->camera_->centre_(0)) * depth_cam_3dof_slam_ptr_->camera_->kNear_ / depth_cam_3dof_slam_ptr_->camera_->fku_,
-                    (depth_cam_3dof_slam_ptr_->camera_->centre_(1) - v) * depth_cam_3dof_slam_ptr_->camera_->kNear_ / depth_cam_3dof_slam_ptr_->camera_->fkv_,
+    glRasterPos3f((u - depth_cam_slam_ptr_->camera_->centre_(0)) * depth_cam_slam_ptr_->camera_->kNear_ / depth_cam_slam_ptr_->camera_->fku_,
+                    (depth_cam_slam_ptr_->camera_->centre_(1) - v) * depth_cam_slam_ptr_->camera_->kNear_ / depth_cam_slam_ptr_->camera_->fkv_,
                     0.0);
 }
 
-void depth_cam_3_dof::GraphicTool::SetProjectionMatrix()
+void depth_cam_ekf::GraphicTool::SetProjectionMatrix()
 {
     glMatrixMode(GL_PROJECTION);
 
@@ -1438,20 +1438,20 @@ void depth_cam_3_dof::GraphicTool::SetProjectionMatrix()
     }
 
     // Perspective projection
-    glFrustum(kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->xL_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->xR_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->yB_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->yT_,
-                kMoveClippingPlaneFactor_ * depth_cam_3dof_slam_ptr_->camera_->kNear_,
-                depth_cam_3dof_slam_ptr_->camera_->kFar_);
+    glFrustum(kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->xL_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->xR_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->yB_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->yT_,
+                kMoveClippingPlaneFactor_ * depth_cam_slam_ptr_->camera_->kNear_,
+                depth_cam_slam_ptr_->camera_->kFar_);
 
     // Take care of the position of our virtual camera
     // camera_position is vector cW
     // camera_orientation is quaternion qWC
     // Apply them negatively to transform from camera frame to world frame
-    Eigen::Quaterniond  qWO = depth_cam_3dof_slam_ptr_->motion_model_->qRES_ * kQR0_;
+    Eigen::Quaterniond  qWO = depth_cam_slam_ptr_->motion_model_->qRES_ * kQR0_;
     Eigen::Quaterniond  qCW = qWO.inverse();
-    Eigen::Vector3d     tCW = -depth_cam_3dof_slam_ptr_->motion_model_->rRES_;
+    Eigen::Vector3d     tCW = -depth_cam_slam_ptr_->motion_model_->rRES_;
 
     double ang = GetAngleFromQuaternion(qCW);
 
@@ -1465,7 +1465,7 @@ void depth_cam_3_dof::GraphicTool::SetProjectionMatrix()
     glMatrixMode(GL_MODELVIEW);
 }
 
-void depth_cam_3_dof::GraphicTool::UpdateDrawingDimension(const Eigen::Vector3d& v)
+void depth_cam_ekf::GraphicTool::UpdateDrawingDimension(const Eigen::Vector3d& v)
 {
     if (v(0) < xmin_) xmin_ = v(0);
     if (v(0) > xmax_) xmax_ = v(0);

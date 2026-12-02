@@ -120,7 +120,7 @@ namespace depth_cam_3_dof {
         MotionModel       *motion_model_;
         DepthCamFeatureModel  *feature_model_;
 
-        FrameGrabber      *frame_grabber_;
+        depth_cam_ekf::FrameGrabber      *frame_grabber_;
         GraphicTool       *graphic_tool_;
         //
         Kalman            *kalman_;

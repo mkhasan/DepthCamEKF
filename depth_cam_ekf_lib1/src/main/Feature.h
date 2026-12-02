@@ -1,5 +1,5 @@
 //
-// Created by mecasys on 11/30/26.
+// Created by mecasys on 11/10/26.
 //
 
 #ifndef DEPTHCAMEKF_FEATURE_H
@@ -11,15 +11,16 @@
 #include "Camera.h"
 #include "FeatureModel.h"
 
-namespace depth_cam_3_dof {
-    class DepthCam3DofSLAM;
+
+namespace depth_cam_ekf {
+    class DepthCamSLAM;
 
     class Feature {
         public:
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
         // Constructor for partially-initialised features.
-        Feature(cv::Mat patch, const Eigen::VectorXd &h, DepthCam3DofSLAM *depth_cam_3dof_slam);
+        Feature(cv::Mat patch, const Eigen::VectorXd &h, DepthCamSLAM *depth_cam_slam);
 
         // Constructor for known features. The different number of arguments
         // differentiates it from the constructor for partially-initialised features

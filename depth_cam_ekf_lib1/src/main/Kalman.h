@@ -1,14 +1,13 @@
 //
-// Created by mecasys on 11/30/26.
+// Created by mecasys on 11/20/26.
 //
 
 #ifndef DEPTHCAMEKF_KALMAN_H
 #define DEPTHCAMEKF_KALMAN_H
 
-#include <Eigen/Eigen>
+#include "DepthCamSLAM.h"
 
-#include "DepthCam3DofSLAM.h"
-namespace depth_cam_3_dof {
+namespace depth_cam_ekf {
 
     class Kalman {
     public:
@@ -17,8 +16,8 @@ namespace depth_cam_3_dof {
         Kalman();
         ~Kalman();
 
-        void KalmanFilterPredict(DepthCam3DofSLAM *depth_cam_3dof_slam, Eigen::Vector3d &u);
-        void KalmanFilterUpdate(DepthCam3DofSLAM *depth_cam_3dof_slam);
+        void KalmanFilterPredict(DepthCamSLAM *depth_cam_slam, Eigen::Vector3d &u);
+        void KalmanFilterUpdate(DepthCamSLAM *depth_cam_slam);
     };
 }
 

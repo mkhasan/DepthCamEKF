@@ -1,14 +1,14 @@
 //
-// Created by Hasan on 11/28/26.
+// Created by Hasan on 11/17/26.
 //
 
 #include "DepthCamFeatureModel.h"
 #include "Log.h"
-#include "src/main/support/eigen_util.h"
+#include "support/eigen_util.h"
 
 using namespace Log;
 
-depth_cam_3_dof::DepthCamFeatureModel::DepthCamFeatureModel(int measurement_size, int feature_state_size,
+depth_cam_ekf::DepthCamFeatureModel::DepthCamFeatureModel(int measurement_size, int feature_state_size,
                                                   int graphics_state_size, Camera *camera,
                                                   MotionModel *motion_model) :
     FeatureModel(measurement_size, feature_state_size, graphics_state_size, camera, motion_model),
@@ -32,27 +32,27 @@ depth_cam_3_dof::DepthCamFeatureModel::DepthCamFeatureModel(int measurement_size
     dhi_by_dyiRES_.resize(measurement_size,feature_state_size);
     dhi_by_dyiRES_.setZero();
 
+
 }
 
-depth_cam_3_dof::DepthCamFeatureModel::~DepthCamFeatureModel()
+depth_cam_ekf::DepthCamFeatureModel::~DepthCamFeatureModel()
 {
 }
 
-void depth_cam_3_dof::DepthCamFeatureModel::func_zeroedyi_and_dzeroedyi_by_dxp_and_dzeroedyi_by_dyi(
+void depth_cam_ekf::DepthCamFeatureModel::func_zeroedyi_and_dzeroedyi_by_dxp_and_dzeroedyi_by_dyi(
     const Eigen::VectorXd &yi, const Eigen::VectorXd &xp)
 {
     // Extract cartesian and quaternion components of xp
     motion_model_->func_r(xp);
-    motion_model_->func_phi(xp);
+    motion_model_->func_q(xp);
 
     Eigen::Vector3d yWiminusrW = yi - motion_model_->rRES_;
 
-    //Eigen::Quaterniond qRW = motion_model_->qRES_.inverse();
-    //Eigen::Matrix4d dqRW_by_dq = dqbar_by_dq();
-    auto phiRW = -1.0 * motion_model_->phiRES_;
+    Eigen::Quaterniond qRW = motion_model_->qRES_.inverse();
+    Eigen::Matrix4d dqRW_by_dq = dqbar_by_dq();
 
     // Rotation RRW
-    Eigen::Matrix3d RRW = Eigen::AngleAxisd(phiRW, Eigen::Vector3d::UnitY()).toRotationMatrix(); //qRW.toRotationMatrix();
+    Eigen::Matrix3d RRW = qRW.toRotationMatrix();
 
     // Position of feature relative to robot in robot frame
     Eigen::Vector3d zeroedyi = RRW * yWiminusrW;
@@ -68,20 +68,14 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_zeroedyi_and_dzeroedyi_by_dxp_a
     Eigen::Matrix3d dzeroedyi_by_dr = RRW;
     dzeroedyi_by_dr *= -1.0;    // jacobian of RRW*(yi - motion_model_->rRES_) wrt motion_model_->rRES_
 
-    // https://chatgpt.com/share/6b0a978c-587c-83ee-b2d7-2e8b16b7fb60
-    Eigen::Matrix<double, 3, 1> dzeroedyi_by_phiWR(-yWiminusrW(0)*sin(phiRW) + yWiminusrW(2)*cos(phiRW),
-                                                    0,
-                                                    -yWiminusrW(0)*cos(phiRW) - yWiminusrW(2)*sin(phiRW) );
-    dzeroedyi_by_phiWR *= -1.0;     // since zeroedyi was formed using RRW not RWR
-    // Eigen::Matrix<double, 3, 4> dzeroedyi_by_dqRW = dRq_times_a_by_dq(qRW, yWiminusrW);
-    // Eigen::Matrix<double, 3, 4> dzeroedyi_by_dq = dzeroedyi_by_dqRW * dqRW_by_dq;
+    Eigen::Matrix<double, 3, 4> dzeroedyi_by_dqRW = dRq_times_a_by_dq(qRW, yWiminusrW);
+    Eigen::Matrix<double, 3, 4> dzeroedyi_by_dq = dzeroedyi_by_dqRW * dqRW_by_dq;
 
     dzeroedyi_by_dxpRES_.block(0, 0, 3, 3) = dzeroedyi_by_dr;
-    dzeroedyi_by_dxpRES_.block(0, 3, 3, 1) = dzeroedyi_by_phiWR;
-    //dzeroedyi_by_dxpRES_.block(0, 3, 3, 4) = dzeroedyi_by_dq;
+    dzeroedyi_by_dxpRES_.block(0, 3, 3, 4) = dzeroedyi_by_dq;
 }
 
-int depth_cam_3_dof::DepthCamFeatureModel::visibility_test(const Eigen::VectorXd &xp,
+int depth_cam_ekf::DepthCamFeatureModel::visibility_test(const Eigen::VectorXd &xp,
                                                      const Eigen::VectorXd &yi,
                                                      const Eigen::VectorXd &xp_orig,
                                                      const Eigen::VectorXd &hi)
@@ -112,10 +106,8 @@ int depth_cam_3_dof::DepthCamFeatureModel::visibility_test(const Eigen::VectorXd
         cant_see_flag |= kBehindCameraFail_;
     }
 
-    motion_model_->func_phi(xp);
-
-    Eigen::Matrix3d RWR = Eigen::AngleAxisd(motion_model_->phiRES_, Eigen::Vector3d::UnitY()).toRotationMatrix();
-
+    motion_model_->func_q(xp);
+    Eigen::Matrix3d RWR = motion_model_->qRES_.toRotationMatrix();
 
     Eigen::Vector3d hLWi = RWR * Eigen::Vector3d(zeroedyiRES_);
 
@@ -124,8 +116,8 @@ int depth_cam_3_dof::DepthCamFeatureModel::visibility_test(const Eigen::VectorXd
     // patch was saved
     func_zeroedyi_and_dzeroedyi_by_dxp_and_dzeroedyi_by_dyi(yi, xp_orig);
 
-    motion_model_->func_phi(xp_orig);
-    Eigen::Matrix3d RWR_orig = Eigen::AngleAxisd(motion_model_->phiRES_, Eigen::Vector3d::UnitY()).toRotationMatrix();
+    motion_model_->func_q(xp_orig);
+    Eigen::Matrix3d RWR_orig = motion_model_->qRES_.toRotationMatrix();
 
     Eigen::Vector3d hLWi_orig = RWR_orig * Eigen::Vector3d(zeroedyiRES_);
 
@@ -152,13 +144,13 @@ int depth_cam_3_dof::DepthCamFeatureModel::visibility_test(const Eigen::VectorXd
     return cant_see_flag;   // 0 if OK, otherwise error code
 }
 
-double depth_cam_3_dof::DepthCamFeatureModel::selection_score(const Eigen::MatrixXd &Si)
+double depth_cam_ekf::DepthCamFeatureModel::selection_score(const Eigen::MatrixXd &Si)
 {
     // Return the trace of the innovation covariance
     return Si.trace();
 }
 
-void depth_cam_3_dof::DepthCamFeatureModel::func_hi_and_dhi_by_dxp_and_dhi_by_dyi(const Eigen::VectorXd &yi,
+void depth_cam_ekf::DepthCamFeatureModel::func_hi_and_dhi_by_dxp_and_dhi_by_dyi(const Eigen::VectorXd &yi,
                                                                             const Eigen::VectorXd &xp)
 {
     // This function gives relative position of feature: also call this hR
@@ -173,7 +165,8 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_hi_and_dhi_by_dxp_and_dhi_by_dy
     //log(Level::DEBUG, "hiRES_: \n%s", MatStr(hiRES_).c_str());
     // And ask the camera what the Jacobian of this projection was
     Eigen::MatrixXd dhi_by_dzeroedyi(3,3);
-    Eigen::Matrix<double, 1, 3> temp(0.0, 0.0, 1.0);
+    Eigen::Matrix<double, 1, 3> temp;
+    temp << 0.0, 0.0, 1.0;
 
     dhi_by_dzeroedyi.block(0, 0, 2, 3) = camera_->ProjectionJacobian();
     dhi_by_dzeroedyi.block(2, 0, 1, 3) = temp;
@@ -188,12 +181,12 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_hi_and_dhi_by_dxp_and_dhi_by_dy
     // log(Level::DEBUG, "dhi_by_dxpRES_: \n%s", MatStr(dhi_by_dxpRES_).c_str());
 }
 
-void depth_cam_3_dof::DepthCamFeatureModel::func_nui(const Eigen::VectorXd &hi, const Eigen::VectorXd &zi)
+void depth_cam_ekf::DepthCamFeatureModel::func_nui(const Eigen::VectorXd &hi, const Eigen::VectorXd &zi)
 {
     nuiRES_ = zi - hi;
 }
 
-void depth_cam_3_dof::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dhi_and_Ri(const Eigen::VectorXd &hi, const Eigen::VectorXd &xp) {
+void depth_cam_ekf::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dhi_and_Ri(const Eigen::VectorXd &hi, const Eigen::VectorXd &xp) {
     Eigen::Vector3d hLRi = camera_->Unproject(hi.segment(0,2));
     const double depth = hi(2);
 
@@ -203,8 +196,8 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dh
     Eigen::Matrix<double, 3, 3> dhLhatRi_by_dhLRi = dvnorm_by_dv(hLRi);
 
 
-    motion_model_->func_phi(xp);
-    Eigen::Matrix3d RWR = Eigen::AngleAxisd(motion_model_->phiRES_, Eigen::Vector3d::UnitY()).toRotationMatrix();
+    motion_model_->func_q(xp);
+    Eigen::Matrix3d RWR = motion_model_->qRES_.toRotationMatrix();
     Eigen::Vector3d hLhatWi(RWR * hLhatRi);
 
     // Extract rW from xp
@@ -220,10 +213,7 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dh
 
     // hLhatWi = RWR * hLhatRi
     // => dhLhatWi_by_dq = d/dq ( R(qWR) * hLhatRi)
-    Eigen::Matrix<double, 3, 1> dhLhatWi_by_phiWR(-hLhatRi(0)*sin(motion_model_->phiRES_) + hLhatRi(2)*cos(motion_model_->phiRES_),
-                                                0,
-                                                -hLhatRi(0)*cos(motion_model_->phiRES_) - hLhatRi(2)*sin(motion_model_->phiRES_) );
-    //Eigen::Matrix<double, 3, 4> dhLhatWi_by_dq = dRq_times_a_by_dq(motion_model_->qRES_, hLhatRi);
+    Eigen::Matrix<double, 3, 4> dhLhatWi_by_dq = dRq_times_a_by_dq(motion_model_->qRES_, hLhatRi);
 
 
     // Put dypi_by_dxp together
@@ -231,7 +221,7 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dh
     dyi_by_dxpRES_(0,0) = 1.0;
     dyi_by_dxpRES_(1,1) = 1.0;
     dyi_by_dxpRES_(2,2) = 1.0;
-    dyi_by_dxpRES_.block(0,3, 3, 1) = depth*dhLhatWi_by_phiWR;
+    dyi_by_dxpRES_.block(0,3, 3, 4) = depth*dhLhatWi_by_dq;
 
     // dyi_by_dhi = (drWi_by_dhi + depth * dhLhatWi_by_dhi    )
     //             = (0        + depth * dhLhatWi_by_dhi      )
@@ -251,9 +241,11 @@ void depth_cam_3_dof::DepthCamFeatureModel::func_yi_and_dyi_by_dxp_and_dyi_by_dh
 
     // And construct Ri
     func_Ri(hi.segment(0,2));
+
+
 }
 
-Eigen::Matrix3d depth_cam_3_dof::DepthCamFeatureModel::dvnorm_by_dv(Eigen::Vector3d v) {
+Eigen::Matrix3d depth_cam_ekf::DepthCamFeatureModel::dvnorm_by_dv(Eigen::Vector3d v) {
     Eigen::Matrix3d M;
 
     double vv = sqrt(v(0)*v(0) + v(1)*v(1) + v(2)*v(2));
@@ -276,13 +268,13 @@ Eigen::Matrix3d depth_cam_3_dof::DepthCamFeatureModel::dvnorm_by_dv(Eigen::Vecto
 
 // Auxiliary functions used by dqnorm_by_dq()
 // Value of diagonal element of Jacobian
-double depth_cam_3_dof::DepthCamFeatureModel::dqi_by_dqi(double qi, double qq)
+double depth_cam_ekf::DepthCamFeatureModel::dqi_by_dqi(double qi, double qq)
 {
     return (1 - qi*qi / (qq*qq)) / qq;
 }
 
 // Value of off-diagonal element of Jacobian
-double depth_cam_3_dof::DepthCamFeatureModel::dqi_by_dqj(double qi, double qj, double qq)
+double depth_cam_ekf::DepthCamFeatureModel::dqi_by_dqj(double qi, double qj, double qq)
 {
     return -qi * qj / (qq*qq*qq);
 }

@@ -6,16 +6,16 @@
 
 
 
-depth_cam_3_dof::Camera::Camera()
+depth_cam_ekf::Camera::Camera()
     : kNear_(0.01), kFar_(100000)
 {
 }
 
-depth_cam_3_dof::Camera::~Camera()
+depth_cam_ekf::Camera::~Camera()
 {
 }
 
-void depth_cam_3_dof::Camera::SetCameraParameters(const int camera_width, const int camera_height,
+void depth_cam_ekf::Camera::SetCameraParameters(const int camera_width, const int camera_height,
                                                 const double fku, const double fkv,
                                                 const double u0, const double v0,
                                                 const double kd1, const int sd, const int depth_sd) {
@@ -52,7 +52,7 @@ void depth_cam_3_dof::Camera::SetCameraParameters(const int camera_width, const 
 //   \emat{-F_{ku} & 0 \\ 0 & -F_{kv}}\evct{y_x/y_z \\ y_y/y_z}
 // \f]
 
-Eigen::Vector2d depth_cam_3_dof::Camera::Project(const Eigen::Vector3d &camera)
+Eigen::Vector2d depth_cam_ekf::Camera::Project(const Eigen::Vector3d &camera)
 {
     // Remember this position in case we are asked about the Jacobians of this
     // transformation
@@ -83,7 +83,7 @@ Eigen::Vector2d depth_cam_3_dof::Camera::Project(const Eigen::Vector3d &camera)
 
 // Project a point from image co-ordinates into the ideal (Euclidean) camera frame.
 
-Eigen::Vector3d depth_cam_3_dof::Camera::Unproject(const Eigen::Vector2d& image)
+Eigen::Vector3d depth_cam_ekf::Camera::Unproject(const Eigen::Vector2d& image)
 {
     Eigen::Vector2d centred;
     centred = image - centre_;
@@ -148,7 +148,7 @@ Eigen::Vector3d depth_cam_3_dof::Camera::Unproject(const Eigen::Vector2d& image)
 }
 
 
-Eigen::MatrixXd depth_cam_3_dof::Camera::UnprojectionJacobian()
+Eigen::MatrixXd depth_cam_ekf::Camera::UnprojectionJacobian()
 {
     Eigen::MatrixXd dy_by_du(3,2);
 
@@ -184,7 +184,7 @@ Eigen::MatrixXd depth_cam_3_dof::Camera::UnprojectionJacobian()
 //
 // This is not constant across the image. It has the value of m_measurement_sd at
 // the centre, increasing with radial distance to 2*m_measurement_sd at the corners
-Eigen::Matrix3d depth_cam_3_dof::Camera::MeasurementNoise(const Eigen::Vector2d& h)
+Eigen::Matrix3d depth_cam_ekf::Camera::MeasurementNoise(const Eigen::Vector2d& h)
 {
     // Distance of point we are considering from image centre
     const double distance = (h - centre_).norm();

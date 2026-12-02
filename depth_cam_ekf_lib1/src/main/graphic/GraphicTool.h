@@ -1,25 +1,25 @@
 //
-// Created by mecasys on 11/30/26.
+// Created by mecasys on 11/10/26.
 //
 
 #ifndef DEPTHCAMEKF_GRAPHICTOOL_H
 #define DEPTHCAMEKF_GRAPHICTOOL_H
 
+#include "Feature.h"
+
+
+#include <Eigen/Eigen>
 #include <pangolin/pangolin.h>
 
 #include <GL/freeglut.h>
-#include "Feature.h"
 
-#include <Eigen/Eigen>
-
-
-namespace depth_cam_3_dof {
-    class DepthCam3DofSLAM;
+namespace depth_cam_ekf {
+    class DepthCamSLAM;
     class GraphicTool {
         public:
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
-        GraphicTool(DepthCam3DofSLAM *depth_cam_3dof_slam);
+        GraphicTool(DepthCamSLAM *depth_cam_slam);
         ~GraphicTool();
 
         void Draw3dScene(const bool &chk_display_trajectory, const bool &chk_display_3d_features,
@@ -117,7 +117,7 @@ namespace depth_cam_3_dof {
         GLUquadricObj *cylinder_quad_;
         GLUquadricObj *circle_quad_;
 
-        DepthCam3DofSLAM  *depth_cam_3dof_slam_ptr_;
+        DepthCamSLAM  *depth_cam_slam_ptr_;
 
         double  xmin_, xmax_, ymin_, ymax_, zmin_, zmax_;
 

@@ -7,7 +7,7 @@
 
 #include <Eigen/Eigen>
 
-namespace depth_cam_3_dof {
+namespace depth_cam_ekf {
 
     class MotionModel {
         public:
@@ -22,7 +22,7 @@ namespace depth_cam_3_dof {
         // And Jacobian
         void func_dr_by_dxp(const Eigen::VectorXd &xp);
         // Extract quaternion part of position state vector
-        void func_phi(const Eigen::VectorXd &xp);
+        void func_q(const Eigen::VectorXd &xp);
 
         // Redefined virtual functions
         void func_fv_and_dfv_by_dxv(const Eigen::VectorXd &xv, const Eigen::VectorXd &u,
@@ -34,13 +34,27 @@ namespace depth_cam_3_dof {
 
         // Easy access to state blocks: fill matrices r, q, v, omega with
         // values based on state xv
-        void extract_r_phi_v_omega(const Eigen::VectorXd &xv, Eigen::Vector3d &r,
-                                double &phi, Eigen::Vector3d &v,
-                                double &omega);
+        void extract_r_q_v_omega(const Eigen::VectorXd &xv, Eigen::Vector3d &r,
+                                Eigen::Quaterniond &q, Eigen::Vector3d &v,
+                                Eigen::Vector3d &omega);
         // The opposite: put r, q, v, omega back into vector xv
-        void compose_xv(const Eigen::Vector3d &r, const double &q,
-                        const Eigen::Vector3d &v, const double &omega,
+        void compose_xv(const Eigen::Vector3d &r, const Eigen::Quaterniond &q,
+                        const Eigen::Vector3d &v, const Eigen::Vector3d &omega,
                         Eigen::VectorXd &xv);
+        // Calculate commonly used Jacobian part dq(omega * delta_t) by domega
+        void dqomegadt_by_domega(const Eigen::Vector3d &omega, const double delta_t,
+                                Eigen::MatrixXd &dqomegadt_by_domega);
+
+        // Ancillary functions: calculate parts of Jacobian dq_by_domega
+        // which are repeatable due to symmetry.
+        double dq0_by_domegaA(const double omegaA, const double omega, const double delta_t);
+        double dqA_by_domegaA(const double omegaA, const double omega, const double delta_t);
+        double dqA_by_domegaB(const double omegaA, const double omegaB, const double omega,
+                                const double delta_t);
+
+        Eigen::Matrix4d dqnorm_by_dq(const Eigen::Quaterniond &q);
+        double dqi_by_dqi(double qi, double qq);
+        double dqi_by_dqj(double qi, double qj, double qq);
 
         Eigen::VectorXd fvRES_;
         Eigen::VectorXd xpRES_;
@@ -52,7 +66,7 @@ namespace depth_cam_3_dof {
 
         Eigen::Vector3d rRES_;
         Eigen::MatrixXd dr_by_dxpRES_;
-        double  phiRES_;
+        Eigen::Quaterniond  qRES_;
 
         const int  kPositionStateSize_;
         const int  kStateSize_;

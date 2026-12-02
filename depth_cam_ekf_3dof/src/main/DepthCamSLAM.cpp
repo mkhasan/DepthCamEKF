@@ -1,45 +1,36 @@
 //
-// Created by Hasan on 11/28/26.
+// Created by Hasan on 11/9/26.
 //
 
 
-// #include "graphic/GraphicTool.h"
-// #include "Log.h"
-// #include "src/main/support/math_util.h"
-
-
-
-
-
-
-#include "DepthCam3DofSLAM.h"
+#include  "Params.h"
+#include "DepthCamSLAM.h"
+#include "improc/improc.h"
 #include  "Log.h"
-#include "src/main/improc/improc.h"
-#include "src/main/support/eigen_util.h"
-
 
 #include <pangolin/pangolin.h>
 #include <string>
+
+#include "support/eigen_util.h"
 
 
 using namespace std;
 using namespace Log;
 
-
-depth_cam_3_dof::DepthCam3DofSLAM::DepthCam3DofSLAM() :
+depth_cam_ekf::DepthCamSLAM::DepthCamSLAM() :
         kBoxSize_(11), kNoSigma_(3.0), kCorrThresh2_(0.40),
         kCorrelationSigmaThreshold_(10.0)
-{
-    camera_ = nullptr;
-    motion_model_ = nullptr;
-    feature_model_ = nullptr;
-    frame_grabber_ = nullptr;
-    graphic_tool_ = nullptr;
-    //
-    // kalman_ = NULL;
-}
+    {
+        camera_ = nullptr;
+        motion_model_ = nullptr;
+        feature_model_ = nullptr;
+        frame_grabber_ = nullptr;
+        graphic_tool_ = nullptr;
+        //
+        // kalman_ = NULL;
+    }
 
-depth_cam_3_dof::DepthCam3DofSLAM::~DepthCam3DofSLAM() {
+depth_cam_ekf::DepthCamSLAM::~DepthCamSLAM() {
     if (camera_ != nullptr)
         delete  camera_;
 
@@ -48,8 +39,8 @@ depth_cam_3_dof::DepthCam3DofSLAM::~DepthCam3DofSLAM() {
 
     if (feature_model_ != nullptr)
 
-        if (frame_grabber_ != nullptr)
-            delete  frame_grabber_;
+    if (frame_grabber_ != nullptr)
+        delete  frame_grabber_;
 
     if (graphic_tool_ != nullptr)
         delete  graphic_tool_;
@@ -67,7 +58,7 @@ depth_cam_3_dof::DepthCam3DofSLAM::~DepthCam3DofSLAM() {
         trajectory_store_.pop_back();
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
+void depth_cam_ekf::DepthCamSLAM::Init(const string &config_path) {
 
     pangolin::ParseVarsFile(config_path);
 
@@ -99,11 +90,16 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_rw_x("state.rw_x", 0.0);
     pangolin::Var<double> state_rw_y("state.rw_y", 0.0);
     pangolin::Var<double> state_rw_z("state.rw_z", 0.0);
-    pangolin::Var<double> state_phiw("state.phiw", 0.0);
+    pangolin::Var<double> state_qwr_x("state.qwr_x", 0.0);
+    pangolin::Var<double> state_qwr_y("state.qwr_y", 0.0);
+    pangolin::Var<double> state_qwr_z("state.qwr_z", 0.0);
+    pangolin::Var<double> state_qwr_w("state.qwr_w", 0.0);
     pangolin::Var<double> state_vw_x("state.vw_x", 0.0);
     pangolin::Var<double> state_vw_y("state.vw_y", 0.0);
     pangolin::Var<double> state_vw_z("state.vw_z", 0.0);
-    pangolin::Var<double> state_ww("state.ww", 0.0);
+    pangolin::Var<double> state_ww_x("state.ww_x", 0.0);
+    pangolin::Var<double> state_ww_y("state.ww_y", 0.0);
+    pangolin::Var<double> state_ww_z("state.ww_z", 0.0);
 
     pangolin::Var<double> state_pxx0_0("state.pxx0_0", 0.0);
     pangolin::Var<double> state_pxx0_1("state.pxx0_1", 0.0);
@@ -113,6 +109,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx0_5("state.pxx0_5", 0.0);
     pangolin::Var<double> state_pxx0_6("state.pxx0_6", 0.0);
     pangolin::Var<double> state_pxx0_7("state.pxx0_7", 0.0);
+    pangolin::Var<double> state_pxx0_8("state.pxx0_8", 0.0);
+    pangolin::Var<double> state_pxx0_9("state.pxx0_9", 0.0);
+    pangolin::Var<double> state_pxx0_10("state.pxx0_10", 0.0);
+    pangolin::Var<double> state_pxx0_11("state.pxx0_11", 0.0);
+    pangolin::Var<double> state_pxx0_12("state.pxx0_12", 0.0);
 
     pangolin::Var<double> state_pxx1_0("state.pxx1_0", 0.0);
     pangolin::Var<double> state_pxx1_1("state.pxx1_1", 0.0);
@@ -122,6 +123,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx1_5("state.pxx1_5", 0.0);
     pangolin::Var<double> state_pxx1_6("state.pxx1_6", 0.0);
     pangolin::Var<double> state_pxx1_7("state.pxx1_7", 0.0);
+    pangolin::Var<double> state_pxx1_8("state.pxx1_8", 0.0);
+    pangolin::Var<double> state_pxx1_9("state.pxx1_9", 0.0);
+    pangolin::Var<double> state_pxx1_10("state.pxx1_10", 0.0);
+    pangolin::Var<double> state_pxx1_11("state.pxx1_11", 0.0);
+    pangolin::Var<double> state_pxx1_12("state.pxx1_12", 0.0);
 
     pangolin::Var<double> state_pxx2_0("state.pxx2_0", 0.0);
     pangolin::Var<double> state_pxx2_1("state.pxx2_1", 0.0);
@@ -131,6 +137,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx2_5("state.pxx2_5", 0.0);
     pangolin::Var<double> state_pxx2_6("state.pxx2_6", 0.0);
     pangolin::Var<double> state_pxx2_7("state.pxx2_7", 0.0);
+    pangolin::Var<double> state_pxx2_8("state.pxx2_8", 0.0);
+    pangolin::Var<double> state_pxx2_9("state.pxx2_9", 0.0);
+    pangolin::Var<double> state_pxx2_10("state.pxx2_10", 0.0);
+    pangolin::Var<double> state_pxx2_11("state.pxx2_11", 0.0);
+    pangolin::Var<double> state_pxx2_12("state.pxx2_12", 0.0);
 
     pangolin::Var<double> state_pxx3_0("state.pxx3_0", 0.0);
     pangolin::Var<double> state_pxx3_1("state.pxx3_1", 0.0);
@@ -140,6 +151,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx3_5("state.pxx3_5", 0.0);
     pangolin::Var<double> state_pxx3_6("state.pxx3_6", 0.0);
     pangolin::Var<double> state_pxx3_7("state.pxx3_7", 0.0);
+    pangolin::Var<double> state_pxx3_8("state.pxx3_8", 0.0);
+    pangolin::Var<double> state_pxx3_9("state.pxx3_9", 0.0);
+    pangolin::Var<double> state_pxx3_10("state.pxx3_10", 0.0);
+    pangolin::Var<double> state_pxx3_11("state.pxx3_11", 0.0);
+    pangolin::Var<double> state_pxx3_12("state.pxx3_12", 0.0);
 
     pangolin::Var<double> state_pxx4_0("state.pxx4_0", 0.0);
     pangolin::Var<double> state_pxx4_1("state.pxx4_1", 0.0);
@@ -149,6 +165,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx4_5("state.pxx4_5", 0.0);
     pangolin::Var<double> state_pxx4_6("state.pxx4_6", 0.0);
     pangolin::Var<double> state_pxx4_7("state.pxx4_7", 0.0);
+    pangolin::Var<double> state_pxx4_8("state.pxx4_8", 0.0);
+    pangolin::Var<double> state_pxx4_9("state.pxx4_9", 0.0);
+    pangolin::Var<double> state_pxx4_10("state.pxx4_10", 0.0);
+    pangolin::Var<double> state_pxx4_11("state.pxx4_11", 0.0);
+    pangolin::Var<double> state_pxx4_12("state.pxx4_12", 0.0);
 
     pangolin::Var<double> state_pxx5_0("state.pxx5_0", 0.0);
     pangolin::Var<double> state_pxx5_1("state.pxx5_1", 0.0);
@@ -158,6 +179,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx5_5("state.pxx5_5", 0.0);
     pangolin::Var<double> state_pxx5_6("state.pxx5_6", 0.0);
     pangolin::Var<double> state_pxx5_7("state.pxx5_7", 0.0);
+    pangolin::Var<double> state_pxx5_8("state.pxx5_8", 0.0);
+    pangolin::Var<double> state_pxx5_9("state.pxx5_9", 0.0);
+    pangolin::Var<double> state_pxx5_10("state.pxx5_10", 0.0);
+    pangolin::Var<double> state_pxx5_11("state.pxx5_11", 0.0);
+    pangolin::Var<double> state_pxx5_12("state.pxx5_12", 0.0);
 
     pangolin::Var<double> state_pxx6_0("state.pxx6_0", 0.0);
     pangolin::Var<double> state_pxx6_1("state.pxx6_1", 0.0);
@@ -167,6 +193,11 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx6_5("state.pxx6_5", 0.0);
     pangolin::Var<double> state_pxx6_6("state.pxx6_6", 0.0);
     pangolin::Var<double> state_pxx6_7("state.pxx6_7", 0.0);
+    pangolin::Var<double> state_pxx6_8("state.pxx6_8", 0.0);
+    pangolin::Var<double> state_pxx6_9("state.pxx6_9", 0.0);
+    pangolin::Var<double> state_pxx6_10("state.pxx6_10", 0.0);
+    pangolin::Var<double> state_pxx6_11("state.pxx6_11", 0.0);
+    pangolin::Var<double> state_pxx6_12("state.pxx6_12", 0.0);
 
     pangolin::Var<double> state_pxx7_0("state.pxx7_0", 0.0);
     pangolin::Var<double> state_pxx7_1("state.pxx7_1", 0.0);
@@ -176,6 +207,130 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     pangolin::Var<double> state_pxx7_5("state.pxx7_5", 0.0);
     pangolin::Var<double> state_pxx7_6("state.pxx7_6", 0.0);
     pangolin::Var<double> state_pxx7_7("state.pxx7_7", 0.0);
+    pangolin::Var<double> state_pxx7_8("state.pxx7_8", 0.0);
+    pangolin::Var<double> state_pxx7_9("state.pxx7_9", 0.0);
+    pangolin::Var<double> state_pxx7_10("state.pxx7_10", 0.0);
+    pangolin::Var<double> state_pxx7_11("state.pxx7_11", 0.0);
+    pangolin::Var<double> state_pxx7_12("state.pxx7_12", 0.0);
+
+    pangolin::Var<double> state_pxx8_0("state.pxx8_0", 0.0);
+    pangolin::Var<double> state_pxx8_1("state.pxx8_1", 0.0);
+    pangolin::Var<double> state_pxx8_2("state.pxx8_2", 0.0);
+    pangolin::Var<double> state_pxx8_3("state.pxx8_3", 0.0);
+    pangolin::Var<double> state_pxx8_4("state.pxx8_4", 0.0);
+    pangolin::Var<double> state_pxx8_5("state.pxx8_5", 0.0);
+    pangolin::Var<double> state_pxx8_6("state.pxx8_6", 0.0);
+    pangolin::Var<double> state_pxx8_7("state.pxx8_7", 0.0);
+    pangolin::Var<double> state_pxx8_8("state.pxx8_8", 0.0);
+    pangolin::Var<double> state_pxx8_9("state.pxx8_9", 0.0);
+    pangolin::Var<double> state_pxx8_10("state.pxx8_10", 0.0);
+    pangolin::Var<double> state_pxx8_11("state.pxx8_11", 0.0);
+    pangolin::Var<double> state_pxx8_12("state.pxx8_12", 0.0);
+
+    pangolin::Var<double> state_pxx9_0("state.pxx9_0", 0.0);
+    pangolin::Var<double> state_pxx9_1("state.pxx9_1", 0.0);
+    pangolin::Var<double> state_pxx9_2("state.pxx9_2", 0.0);
+    pangolin::Var<double> state_pxx9_3("state.pxx9_3", 0.0);
+    pangolin::Var<double> state_pxx9_4("state.pxx9_4", 0.0);
+    pangolin::Var<double> state_pxx9_5("state.pxx9_5", 0.0);
+    pangolin::Var<double> state_pxx9_6("state.pxx9_6", 0.0);
+    pangolin::Var<double> state_pxx9_7("state.pxx9_7", 0.0);
+    pangolin::Var<double> state_pxx9_8("state.pxx9_8", 0.0);
+    pangolin::Var<double> state_pxx9_9("state.pxx9_9", 0.0);
+    pangolin::Var<double> state_pxx9_10("state.pxx9_10", 0.0);
+    pangolin::Var<double> state_pxx9_11("state.pxx9_11", 0.0);
+    pangolin::Var<double> state_pxx9_12("state.pxx9_12", 0.0);
+
+    pangolin::Var<double> state_pxx10_0("state.pxx10_0", 0.0);
+    pangolin::Var<double> state_pxx10_1("state.pxx10_1", 0.0);
+    pangolin::Var<double> state_pxx10_2("state.pxx10_2", 0.0);
+    pangolin::Var<double> state_pxx10_3("state.pxx10_3", 0.0);
+    pangolin::Var<double> state_pxx10_4("state.pxx10_4", 0.0);
+    pangolin::Var<double> state_pxx10_5("state.pxx10_5", 0.0);
+    pangolin::Var<double> state_pxx10_6("state.pxx10_6", 0.0);
+    pangolin::Var<double> state_pxx10_7("state.pxx10_7", 0.0);
+    pangolin::Var<double> state_pxx10_8("state.pxx10_8", 0.0);
+    pangolin::Var<double> state_pxx10_9("state.pxx10_9", 0.0);
+    pangolin::Var<double> state_pxx10_10("state.pxx10_10", 0.0);
+    pangolin::Var<double> state_pxx10_11("state.pxx10_11", 0.0);
+    pangolin::Var<double> state_pxx10_12("state.pxx10_12", 0.0);
+
+    pangolin::Var<double> state_pxx11_0("state.pxx11_0", 0.0);
+    pangolin::Var<double> state_pxx11_1("state.pxx11_1", 0.0);
+    pangolin::Var<double> state_pxx11_2("state.pxx11_2", 0.0);
+    pangolin::Var<double> state_pxx11_3("state.pxx11_3", 0.0);
+    pangolin::Var<double> state_pxx11_4("state.pxx11_4", 0.0);
+    pangolin::Var<double> state_pxx11_5("state.pxx11_5", 0.0);
+    pangolin::Var<double> state_pxx11_6("state.pxx11_6", 0.0);
+    pangolin::Var<double> state_pxx11_7("state.pxx11_7", 0.0);
+    pangolin::Var<double> state_pxx11_8("state.pxx11_8", 0.0);
+    pangolin::Var<double> state_pxx11_9("state.pxx11_9", 0.0);
+    pangolin::Var<double> state_pxx11_10("state.pxx11_10", 0.0);
+    pangolin::Var<double> state_pxx11_11("state.pxx11_11", 0.0);
+    pangolin::Var<double> state_pxx11_12("state.pxx11_12", 0.0);
+
+    pangolin::Var<double> state_pxx12_0("state.pxx12_0", 0.0);
+    pangolin::Var<double> state_pxx12_1("state.pxx12_1", 0.0);
+    pangolin::Var<double> state_pxx12_2("state.pxx12_2", 0.0);
+    pangolin::Var<double> state_pxx12_3("state.pxx12_3", 0.0);
+    pangolin::Var<double> state_pxx12_4("state.pxx12_4", 0.0);
+    pangolin::Var<double> state_pxx12_5("state.pxx12_5", 0.0);
+    pangolin::Var<double> state_pxx12_6("state.pxx12_6", 0.0);
+    pangolin::Var<double> state_pxx12_7("state.pxx12_7", 0.0);
+    pangolin::Var<double> state_pxx12_8("state.pxx12_8", 0.0);
+    pangolin::Var<double> state_pxx12_9("state.pxx12_9", 0.0);
+    pangolin::Var<double> state_pxx12_10("state.pxx12_10", 0.0);
+    pangolin::Var<double> state_pxx12_11("state.pxx12_11", 0.0);
+    pangolin::Var<double> state_pxx12_12("state.pxx12_12", 0.0);
+
+    pangolin::Var<string> f1_identifier("f1.identifier", "empty");
+    pangolin::Var<double> f1_yi_x("f1.yi_x", 0.0);
+    pangolin::Var<double> f1_yi_y("f1.yi_y", 0.0);
+    pangolin::Var<double> f1_yi_z("f1.yi_z", 0.0);
+    pangolin::Var<double> f1_xp_org_0("f1.xp_org_0", 0.0);
+    pangolin::Var<double> f1_xp_org_1("f1.xp_org_1", 0.0);
+    pangolin::Var<double> f1_xp_org_2("f1.xp_org_2", 0.0);
+    pangolin::Var<double> f1_xp_org_3("f1.xp_org_3", 0.0);
+    pangolin::Var<double> f1_xp_org_4("f1.xp_org_4", 0.0);
+    pangolin::Var<double> f1_xp_org_5("f1.xp_org_5", 0.0);
+    pangolin::Var<double> f1_xp_org_6("f1.xp_org_6", 0.0);
+
+    pangolin::Var<string> f2_identifier("f2.identifier", "empty");
+    pangolin::Var<double> f2_yi_x("f2.yi_x", 0.0);
+    pangolin::Var<double> f2_yi_y("f2.yi_y", 0.0);
+    pangolin::Var<double> f2_yi_z("f2.yi_z", 0.0);
+    pangolin::Var<double> f2_xp_org_0("f2.xp_org_0", 0.0);
+    pangolin::Var<double> f2_xp_org_1("f2.xp_org_1", 0.0);
+    pangolin::Var<double> f2_xp_org_2("f2.xp_org_2", 0.0);
+    pangolin::Var<double> f2_xp_org_3("f2.xp_org_3", 0.0);
+    pangolin::Var<double> f2_xp_org_4("f2.xp_org_4", 0.0);
+    pangolin::Var<double> f2_xp_org_5("f2.xp_org_5", 0.0);
+    pangolin::Var<double> f2_xp_org_6("f2.xp_org_6", 0.0);
+
+    pangolin::Var<string> f3_identifier("f3.identifier", "empty");
+    pangolin::Var<double> f3_yi_x("f3.yi_x", 0.0);
+    pangolin::Var<double> f3_yi_y("f3.yi_y", 0.0);
+    pangolin::Var<double> f3_yi_z("f3.yi_z", 0.0);
+    pangolin::Var<double> f3_xp_org_0("f3.xp_org_0", 0.0);
+    pangolin::Var<double> f3_xp_org_1("f3.xp_org_1", 0.0);
+    pangolin::Var<double> f3_xp_org_2("f3.xp_org_2", 0.0);
+    pangolin::Var<double> f3_xp_org_3("f3.xp_org_3", 0.0);
+    pangolin::Var<double> f3_xp_org_4("f3.xp_org_4", 0.0);
+    pangolin::Var<double> f3_xp_org_5("f3.xp_org_5", 0.0);
+    pangolin::Var<double> f3_xp_org_6("f3.xp_org_6", 0.0);
+
+    pangolin::Var<string> f4_identifier("f4.identifier", "empty");
+    pangolin::Var<double> f4_yi_x("f4.yi_x", 0.0);
+    pangolin::Var<double> f4_yi_y("f4.yi_y", 0.0);
+    pangolin::Var<double> f4_yi_z("f4.yi_z", 0.0);
+    pangolin::Var<double> f4_xp_org_0("f4.xp_org_0", 0.0);
+    pangolin::Var<double> f4_xp_org_1("f4.xp_org_1", 0.0);
+    pangolin::Var<double> f4_xp_org_2("f4.xp_org_2", 0.0);
+    pangolin::Var<double> f4_xp_org_3("f4.xp_org_3", 0.0);
+    pangolin::Var<double> f4_xp_org_4("f4.xp_org_4", 0.0);
+    pangolin::Var<double> f4_xp_org_5("f4.xp_org_5", 0.0);
+    pangolin::Var<double> f4_xp_org_6("f4.xp_org_6", 0.0);
+
     // Keep this order!
     //  1. Camera
     //  2. MotionModel
@@ -209,35 +364,84 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
     total_state_size_ = motion_model_->kStateSize_;
 
     xv_.resize(motion_model_->kStateSize_);
-    xv_ << state_rw_x, state_rw_y, state_rw_z, state_phiw,
-            state_vw_x, state_vw_y, state_vw_z, state_ww;
+    xv_ << state_rw_x, state_rw_y, state_rw_z,
+            state_qwr_w, state_qwr_x, state_qwr_y, state_qwr_z,
+            state_vw_x, state_vw_y, state_vw_z,
+            state_ww_x, state_ww_y, state_ww_z;
 
     Pxx_.resize(motion_model_->kStateSize_, motion_model_->kStateSize_);
     Pxx_ << state_pxx0_0,state_pxx0_1,state_pxx0_2,state_pxx0_3,
             state_pxx0_4,state_pxx0_5,state_pxx0_6,state_pxx0_7,
+            state_pxx0_8,state_pxx0_9,state_pxx0_10,state_pxx0_11,state_pxx0_12,
 
             state_pxx1_0,state_pxx1_1,state_pxx1_2,state_pxx1_3,
             state_pxx1_4,state_pxx1_5,state_pxx1_6,state_pxx1_7,
+            state_pxx1_8,state_pxx1_9,state_pxx1_10,state_pxx1_11,state_pxx1_12,
 
             state_pxx2_0,state_pxx2_1,state_pxx2_2,state_pxx2_3,
             state_pxx2_4,state_pxx2_5,state_pxx2_6,state_pxx2_7,
+            state_pxx2_8,state_pxx2_9,state_pxx2_10,state_pxx2_11,state_pxx2_12,
 
             state_pxx3_0,state_pxx3_1,state_pxx3_2,state_pxx3_3,
             state_pxx3_4,state_pxx3_5,state_pxx3_6,state_pxx3_7,
+            state_pxx3_8,state_pxx3_9,state_pxx3_10,state_pxx3_11,state_pxx3_12,
 
             state_pxx4_0,state_pxx4_1,state_pxx4_2,state_pxx4_3,
             state_pxx4_4,state_pxx4_5,state_pxx4_6,state_pxx4_7,
+            state_pxx4_8,state_pxx4_9,state_pxx4_10,state_pxx4_11,state_pxx4_12,
 
             state_pxx5_0,state_pxx5_1,state_pxx5_2,state_pxx5_3,
             state_pxx5_4,state_pxx5_5,state_pxx5_6,state_pxx5_7,
+            state_pxx5_8,state_pxx5_9,state_pxx5_10,state_pxx5_11,state_pxx5_12,
 
             state_pxx6_0,state_pxx6_1,state_pxx6_2,state_pxx6_3,
             state_pxx6_4,state_pxx6_5,state_pxx6_6,state_pxx6_7,
+            state_pxx6_8,state_pxx6_9,state_pxx6_10,state_pxx6_11,state_pxx6_12,
 
             state_pxx7_0,state_pxx7_1,state_pxx7_2,state_pxx7_3,
             state_pxx7_4,state_pxx7_5,state_pxx7_6,state_pxx7_7,
+            state_pxx7_8,state_pxx7_9,state_pxx7_10,state_pxx7_11,state_pxx7_12,
 
+            state_pxx8_0,state_pxx8_1,state_pxx8_2,state_pxx8_3,
+            state_pxx8_4,state_pxx8_5,state_pxx8_6,state_pxx8_7,
+            state_pxx8_8,state_pxx8_9,state_pxx8_10,state_pxx8_11,state_pxx8_12,
 
+            state_pxx9_0,state_pxx9_1,state_pxx9_2,state_pxx9_3,
+            state_pxx9_4,state_pxx9_5,state_pxx9_6,state_pxx9_7,
+            state_pxx9_8,state_pxx9_9,state_pxx9_10,state_pxx9_11,state_pxx9_12,
+
+            state_pxx10_0,state_pxx10_1,state_pxx10_2,state_pxx10_3,
+            state_pxx10_4,state_pxx10_5,state_pxx10_6,state_pxx10_7,
+            state_pxx10_8,state_pxx10_9,state_pxx10_10,state_pxx10_11,state_pxx10_12,
+
+            state_pxx11_0,state_pxx11_1,state_pxx11_2,state_pxx11_3,
+            state_pxx11_4,state_pxx11_5,state_pxx11_6,state_pxx11_7,
+            state_pxx11_8,state_pxx11_9,state_pxx11_10,state_pxx11_11,state_pxx11_12,
+
+            state_pxx12_0,state_pxx12_1,state_pxx12_2,state_pxx12_3,
+            state_pxx12_4,state_pxx12_5,state_pxx12_6,state_pxx12_7,
+            state_pxx12_8,state_pxx12_9,state_pxx12_10,state_pxx12_11,state_pxx12_12;
+
+    // Add initial features
+    // Eigen::VectorXd y_temp(3), xp_temp(7);
+    //
+    // y_temp << f1_yi_x,f1_yi_y,f1_yi_z;
+    // xp_temp << f1_xp_org_0,f1_xp_org_1,f1_xp_org_2,f1_xp_org_3,f1_xp_org_4,f1_xp_org_5,f1_xp_org_6;
+    // AddNewKnownFeature(y_temp, xp_temp, f1_identifier);
+    //
+    // y_temp << f2_yi_x,f2_yi_y,f2_yi_z;
+    // xp_temp << f2_xp_org_0,f2_xp_org_1,f2_xp_org_2,f2_xp_org_3,f2_xp_org_4,f2_xp_org_5,f2_xp_org_6;
+    // AddNewKnownFeature(y_temp, xp_temp, f2_identifier);
+    //
+    // y_temp << f3_yi_x,f3_yi_y,f3_yi_z;
+    // xp_temp << f3_xp_org_0,f3_xp_org_1,f3_xp_org_2,f3_xp_org_3,f3_xp_org_4,f3_xp_org_5,f3_xp_org_6;
+    // AddNewKnownFeature(y_temp, xp_temp, f3_identifier);
+    //
+    // y_temp << f4_yi_x,f4_yi_y,f4_yi_z;
+    // xp_temp << f4_xp_org_0,f4_xp_org_1,f4_xp_org_2,f4_xp_org_3,f4_xp_org_4,f4_xp_org_5,f4_xp_org_6;
+    // AddNewKnownFeature(y_temp, xp_temp, f4_identifier);
+    //
+    // // Good for the last step, ready for capturing, drawing and processing
     kalman_ = new Kalman();
     graphic_tool_ = new GraphicTool(this);
     frame_grabber_ = new FrameGrabber();
@@ -251,7 +455,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::Init(const string &config_path) {
 
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::GoOneStep(cv::Mat frame, const vector<float>& depths, bool save_trajectory, bool enable_mapping) {
+bool depth_cam_ekf::DepthCamSLAM::GoOneStep(cv::Mat frame, const vector<float>& depths, bool save_trajectory, bool enable_mapping) {
 
     location_selected_flag_ = false;  // Equivalent to robot->nullify_image_selection()
     init_feature_search_region_defined_flag_ = false;
@@ -353,7 +557,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::GoOneStep(cv::Mat frame, const vector<fl
     return true;
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::AutoInitialiseFeature(cv::Mat frame, const vector<float>& depths, const Eigen::Vector3d &u)
+bool depth_cam_ekf::DepthCamSLAM::AutoInitialiseFeature(cv::Mat frame, const vector<float>& depths, const Eigen::Vector3d &u)
 {
 
 
@@ -379,14 +583,14 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::AutoInitialiseFeature(cv::Mat frame, con
                                             init_feature_search_vstart_,
                                             init_feature_search_ufinish_,
                                             init_feature_search_vfinish_) > SUITABLE_PATCH_SCORE_THRESHOLD) {
-            // Then initialise it
+        // Then initialise it
             InitialiseFeature(frame);
             //log(Level::DEBUG, "# of features: %d", feature_list_.size());
-                                            }
+        }
         else {
             return  false;
         }
-                                }
+    }
     else {
         return  false;
     }
@@ -394,7 +598,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::AutoInitialiseFeature(cv::Mat frame, con
     return  true;
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::FindNonOverlappingRegion(Eigen::VectorXd local_u,
+bool depth_cam_ekf::DepthCamSLAM::FindNonOverlappingRegion(Eigen::VectorXd local_u,
                                         int &init_feature_search_ustart,
                                         int &init_feature_search_vstart,
                                         int &init_feature_search_ufinish,
@@ -423,7 +627,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::FindNonOverlappingRegion(Eigen::VectorXd
                                                 init_feature_search_vfinish);
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::FindNonOverlappingRegionNoPredict(int safe_feature_search_ustart,
+bool depth_cam_ekf::DepthCamSLAM::FindNonOverlappingRegionNoPredict(int safe_feature_search_ustart,
                                                  int safe_feature_search_vstart,
                                                  int safe_feature_search_ufinish,
                                                  int safe_feature_search_vfinish,
@@ -519,7 +723,16 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::FindNonOverlappingRegionNoPredict(int sa
     return  true;
 }
 
-double depth_cam_3_dof::DepthCam3DofSLAM::set_image_selection_automatically(cv::Mat frame, const vector<float>& depths,
+// Search a region for the best image patch, and set the current selection to
+// this. This just calls find_best_patch_inside_region() to find a patch using the
+// Shi and Tomasi criterion.
+// @param ustart The x-cordinate of the start of the region
+// @param vstart The y-cordinate of the start of the region
+// @param ufinish The x-cordinate of the end of the region
+// @param vfinish The y-cordinate of the end of the region
+// @returns The smallest eigenvalue of the best patch (high means good for
+// correlation)
+double depth_cam_ekf::DepthCamSLAM::set_image_selection_automatically(cv::Mat frame, const vector<float>& depths,
                                                    int ustart,
                                                    int vstart,
                                                    int ufinish,
@@ -539,7 +752,20 @@ double depth_cam_3_dof::DepthCam3DofSLAM::set_image_selection_automatically(cv::
     return evbest;
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::find_best_patch_inside_region(const cv::Mat &image,
+// Function to scan over (a window in an) image and find the best patch by the Shi
+// and Tomasi criterion.
+// Method: as described in notes from 1/7/97. Form sums in an incremental
+// way to speed things up.
+// @param image The image to scan
+// @param ubest The x-co-ordinate of the best patch
+// @param vbest The y-co-ordinate of the best patch
+// @param evbest The smallest eigenvalue of the best patch (larger is better)
+// @param BOXSIZE The size of the patch to use
+// @param ustart The x-co-ordinate of the start of the search window
+// @param vstart The y-co-ordinate of the start of the search window
+// @param ufinish The x-co-ordinate of the end of the search window
+// @param vfinish The v-co-ordinate of the end of the search window
+void depth_cam_ekf::DepthCamSLAM::find_best_patch_inside_region(const cv::Mat &image,
                                              int *ubest,
                                              int *vbest,
                                              double *evbest,
@@ -547,7 +773,8 @@ void depth_cam_3_dof::DepthCam3DofSLAM::find_best_patch_inside_region(const cv::
                                              int ustart,
                                              int vstart,
                                              int ufinish,
-                                             int vfinish) {
+                                             int vfinish)
+{
     // Check that these limits aren't too close to the image edges.
     // Note that we can't use the edge pixels because we can't form
     // gradients here.
@@ -567,6 +794,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::find_best_patch_inside_region(const cv::
         *evbest = 0;
         return;
     }
+
     // Calculate the width we need to find gradients in.
     int calc_width = ufinish - ustart + BOXSIZE - 1;
 
@@ -634,6 +862,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::find_best_patch_inside_region(const cv::
                 *evbest = eval2;
             }
         }
+
         if (v != vfinish - 1) {
 
             // Update the column sums for the next v
@@ -662,8 +891,40 @@ void depth_cam_3_dof::DepthCam3DofSLAM::find_best_patch_inside_region(const cv::
     }
 }
 
+// Simple function to find the eigenvalues of the 2*2 symmetric matrix
+// \f$ \begin{pmatrix}A & B \\ B & C \end{pmatrix} \nonumber \f$
+// https://chatgpt.com/share/6aec7549-b158-83ec-b86b-e62a7202087f
+void depth_cam_ekf::DepthCamSLAM::find_eigenvalues(double A, double B, double C,
+                                double *eval1ptr, double *eval2ptr)
+{
+    double BB = sqrt((A + C) * (A + C) - 4 * (A * C - B * B));
+
+    *eval1ptr = (A + C + BB) / 2.0;
+    *eval2ptr = (A + C - BB) / 2.0;
+}
+
+// Initialise a feature at the currently-selected image location. The image
+// selection is usually either chosen automatically with
+// Robot::set_image_selection_automatically() or manually by the user by calling
+// Robot::set_image_selection().
+void depth_cam_ekf::DepthCamSLAM::InitialiseFeature(cv::Mat frame)
+{
+    // Fill in z and id for the currently-selected feature
+    Eigen::VectorXd z(feature_model_->kMeasurementSize_);
+    z << uu_, vv_, dd_;
+
+    cv::Mat patch(kBoxSize_, kBoxSize_, frame.type());
+    copy_into_patch(frame, patch);
+
+
+    add_new_feature(patch, z);
+    log(Level::DEBUG, "feacher added with values (%d %d %.2f)", uu_, vv_, dd_);
+
+
+}
+
 // Little service function to copy image region centred at uu, vv into patch
-void depth_cam_3_dof::DepthCam3DofSLAM::copy_into_patch(const cv::Mat frame, cv::Mat patch)
+void depth_cam_ekf::DepthCamSLAM::copy_into_patch(const cv::Mat frame, cv::Mat patch)
 {
     int r_mul, v_mul;
 
@@ -678,7 +939,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::copy_into_patch(const cv::Mat frame, cv:
     }
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::add_new_feature(
+void depth_cam_ekf::DepthCamSLAM::add_new_feature(
     cv::Mat patch, const Eigen::VectorXd &y) {
     Feature *nf = new Feature(patch, y, this);
 
@@ -687,7 +948,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::add_new_feature(
     ++next_free_label_; // Potential millenium-style bug when this overloads
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::get_median_depth_around_a_pixel(const vector<float>& depths, int width, int height, int uu, int vv, double& med_depth) {
+void depth_cam_ekf::DepthCamSLAM::get_median_depth_around_a_pixel(const vector<float>& depths, int width, int height, int uu, int vv, double& med_depth) {
     const int BOX_SIZE = 10;
     const int MAX_DEPTH = 5.0;
     const int MIN_DEPTH = 0.0;
@@ -717,7 +978,12 @@ void depth_cam_3_dof::DepthCam3DofSLAM::get_median_depth_around_a_pixel(const ve
     }
 }
 
-int depth_cam_3_dof::DepthCam3DofSLAM::auto_select_n_features(int n)
+// Automatically select the n features with the best selection scores. For each
+// feature, this predicts their location and calls
+// Feature_Measurement_Model::selection_score(), selecting the n with the best
+// score.
+// @returns the number of visible features.
+int depth_cam_ekf::DepthCamSLAM::auto_select_n_features(int n)
 {
     int cant_see_flag;    // Flag which we will set to 0 if a feature is
                             // visible and various other values if it isn't
@@ -789,7 +1055,9 @@ int depth_cam_3_dof::DepthCam3DofSLAM::auto_select_n_features(int n)
     return  feature_and_score_vector.size();
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::select_feature(Feature *fp)
+// Add this feature to the list for selection.
+// @param fp The feature to add.
+bool depth_cam_ekf::DepthCamSLAM::select_feature(Feature *fp)
 {
     if (fp->selected_flag_ == true) {
         return  true;
@@ -803,7 +1071,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::select_feature(Feature *fp)
 }
 // Remove this feature from the list for selection.
 // @param fp The feature to remove.
-bool depth_cam_3_dof::DepthCam3DofSLAM::deselect_feature(Feature *fp)
+bool depth_cam_ekf::DepthCamSLAM::deselect_feature(Feature *fp)
 {
     if (fp->selected_flag_ == false) {
         return  true;
@@ -828,7 +1096,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::deselect_feature(Feature *fp)
     }
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::predict_single_feature_measurements(Feature *sfp) {
+void depth_cam_ekf::DepthCamSLAM::predict_single_feature_measurements(Feature *sfp) {
     motion_model_->func_xp(xv_);
 
     feature_model_->func_hi_and_dhi_by_dxp_and_dhi_by_dyi(sfp->y_, motion_model_->xpRES_);
@@ -853,7 +1121,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::predict_single_feature_measurements(Feat
 
 }
 
-int depth_cam_3_dof::DepthCam3DofSLAM::make_measurements(cv::Mat image, const std::vector<float>& depths) {
+int depth_cam_ekf::DepthCamSLAM::make_measurements(cv::Mat image, const std::vector<float>& depths) {
     int count = 0;
 
     if (selected_feature_list_.size() == 0) {
@@ -874,15 +1142,16 @@ int depth_cam_3_dof::DepthCam3DofSLAM::make_measurements(cv::Mat image, const st
             successful_measurement_of_feature((*it));
             ++count;
         }
-        }
+    }
 
 
 
     return  count;
 
+
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::successful_measurement_of_feature(Feature *sfp) {
+void depth_cam_ekf::DepthCamSLAM::successful_measurement_of_feature(Feature *sfp) {
     sfp->successful_measurement_flag_ = true;
 
     successful_measurement_vector_size_ += feature_model_->kMeasurementSize_;
@@ -894,13 +1163,13 @@ void depth_cam_3_dof::DepthCam3DofSLAM::successful_measurement_of_feature(Featur
     ++sfp->attempted_measurements_of_feature_;
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::failed_measurement_of_feature(Feature *sfp)
+void depth_cam_ekf::DepthCamSLAM::failed_measurement_of_feature(Feature *sfp)
 {
     sfp->successful_measurement_flag_ = false;
     ++sfp->attempted_measurements_of_feature_;
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::measure_feature(cv::Mat image, const vector<float>& depths, cv::Mat patch, Eigen::VectorXd &z,
+bool depth_cam_ekf::DepthCamSLAM::measure_feature(cv::Mat image, const vector<float>& depths, cv::Mat patch, Eigen::VectorXd &z,
                                const Eigen::VectorXd &h, const Eigen::MatrixXd &S)
 {
     Eigen::LLT<Eigen::MatrixXd>  S_cholesky(S);
@@ -937,7 +1206,20 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::measure_feature(cv::Mat image, const vec
     return  true;
 }
 
-bool depth_cam_3_dof::DepthCam3DofSLAM::elliptical_search(const cv::Mat &image,
+// Do a search for patch in image within an elliptical region. The
+// search region is parameterised an inverse covariance matrix (a distance of
+// NO_SIGMA is used). The co-ordinates returned are those of centre of the patch.
+// @param image The image to search
+// @param patch The patch  to search for
+// @param centre The centre of the search ellipse
+// @param PuInv The inverse covariance matrix to use
+// @param u The x-co-ordinate of the best patch location
+// @param v The y-co-ordinate of the best patch location
+// @param uBOXSIZE The size of the image patch (TODO: Shouldn't this be the same
+// as the size of patch?)
+// @returns <true> if the a good match is found (above CORRTHRESH2), <false>
+// otherwise
+bool depth_cam_ekf::DepthCamSLAM::elliptical_search(const cv::Mat &image,
                                  const cv::Mat &patch,
                                  const Eigen::Vector2d centre,
                                  const Eigen::Matrix2d &PuInv,
@@ -1018,7 +1300,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::elliptical_search(const cv::Mat &image,
 }
 
 // https://chatgpt.com/share/6ada0ac6-f328-83ec-9e7f-59f013f42deb
-void depth_cam_3_dof::DepthCam3DofSLAM::normalise_state()
+void depth_cam_ekf::DepthCamSLAM::normalise_state()
 {
     // Normalising state:
     //
@@ -1038,10 +1320,15 @@ void depth_cam_3_dof::DepthCam3DofSLAM::normalise_state()
     for (vector<Feature *>::iterator it = feature_list_.begin();
         it != feature_list_.end(); ++it) {
         (*it)->Pxy_ = motion_model_->dxvnorm_by_dxvRES_ * (*it)->Pxy_;
-        }
+    }
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::delete_bad_features() {
+// Delete any features which are consistently failing measurements. Features are
+// deleted if there has been more than a certain number of attempts to match them
+// (set by Scene_Single::MINIMUM_ATTEMPTED_MEASUREMENTS_OF_FEATURE) and they have
+// been successfully matched on too few of those occasions (set by
+// Scene_Single::SUCCESSFUL_MATCH_FRACTION).
+void depth_cam_ekf::DepthCamSLAM::delete_bad_features() {
     vector<Feature *>::iterator it;
 
     for (it = feature_list_.begin(); it != feature_list_.end(); ++it) {
@@ -1059,7 +1346,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::delete_bad_features() {
 }
 
 // Delete all features with scheduled_for_termination_flag set
-void depth_cam_3_dof::DepthCam3DofSLAM::exterminate_features()
+void depth_cam_ekf::DepthCamSLAM::exterminate_features()
 {
     vector<Feature *>::iterator it;
 
@@ -1103,7 +1390,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::exterminate_features()
 
 // Delete the currently-marked feature. Features can be marked using
 // mark_feature_by_lab(). The function also frees up the identifier.
-bool depth_cam_3_dof::DepthCam3DofSLAM::delete_feature()
+bool depth_cam_ekf::DepthCamSLAM::delete_feature()
 {
     if (marked_feature_label_ == -1) {
         return  false;
@@ -1151,7 +1438,7 @@ bool depth_cam_3_dof::DepthCam3DofSLAM::delete_feature()
 // covariance $P_{xx}$ and all the feature covariances $P_{xy_i}$, $P_{y_iy_i}$
 // and $P_{y_iy_j}$.
 // @param M The matrix to fill with the state
-void depth_cam_3_dof::DepthCam3DofSLAM::construct_total_covariance(Eigen::MatrixXd &M)
+void depth_cam_ekf::DepthCamSLAM::construct_total_covariance(Eigen::MatrixXd &M)
 {
     M.block(0,0,Pxx_.rows(),Pxx_.cols()) = Pxx_;
 
@@ -1181,7 +1468,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::construct_total_covariance(Eigen::Matrix
     }
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::fill_covariances(const Eigen::MatrixXd &M)
+void depth_cam_ekf::DepthCamSLAM::fill_covariances(const Eigen::MatrixXd &M)
 {
     Pxx_ = M.block(0,0,motion_model_->kStateSize_, motion_model_->kStateSize_);
 
@@ -1212,7 +1499,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::fill_covariances(const Eigen::MatrixXd &
 // Create the overall state vector by concatenating the robot state $x_v$ and all
 // the feature states $y_i$.
 // @param V The vector to fill with the state
-void depth_cam_3_dof::DepthCam3DofSLAM::construct_total_state(Eigen::VectorXd &V)
+void depth_cam_ekf::DepthCamSLAM::construct_total_state(Eigen::VectorXd &V)
 {
     int  y_position = 0;
 
@@ -1225,7 +1512,7 @@ void depth_cam_3_dof::DepthCam3DofSLAM::construct_total_state(Eigen::VectorXd &V
     }
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::construct_total_measurement_stuff(Eigen::VectorXd &nu_tot, Eigen::MatrixXd &dh_by_dx_tot, Eigen::MatrixXd &R_tot) {
+void depth_cam_ekf::DepthCamSLAM::construct_total_measurement_stuff(Eigen::VectorXd &nu_tot, Eigen::MatrixXd &dh_by_dx_tot, Eigen::MatrixXd &R_tot) {
     nu_tot.setZero();
     dh_by_dx_tot.setZero();
     R_tot.setZero();
@@ -1247,10 +1534,10 @@ void depth_cam_3_dof::DepthCam3DofSLAM::construct_total_measurement_stuff(Eigen:
 
             vector_position += (*it)->feature_model_->kMeasurementSize_;
         }
-        }
+    }
 }
 
-void depth_cam_3_dof::DepthCam3DofSLAM::fill_states(const Eigen::VectorXd &V)
+void depth_cam_ekf::DepthCamSLAM::fill_states(const Eigen::VectorXd &V)
 {
     int y_position = 0;
 
@@ -1261,5 +1548,5 @@ void depth_cam_3_dof::DepthCam3DofSLAM::fill_states(const Eigen::VectorXd &V)
         it != feature_list_.end() && y_position < V.size(); ++it) {
         (*it)->y_ = VectorExtract(V, y_position, (*it)->feature_model_->kFeatureStateSize_);
         y_position += (*it)->feature_model_->kFeatureStateSize_;
-        }
+    }
 }

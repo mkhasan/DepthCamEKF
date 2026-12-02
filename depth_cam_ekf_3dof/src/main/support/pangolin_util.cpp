@@ -4,7 +4,7 @@
 
 #include "pangolin_util.h"
 
-void depth_cam_ekf::Handler3D::Mouse(pangolin::View& display, pangolin::MouseButton button, int x, int y, bool pressed, int button_state)
+void depth_cam_3_dof::Handler3D::Mouse(pangolin::View& display, pangolin::MouseButton button, int x, int y, bool pressed, int button_state)
 {
     pangolin::Handler3D::Mouse(display, button, x, y, pressed, button_state);
 
@@ -21,7 +21,7 @@ void depth_cam_ekf::Handler3D::Mouse(pangolin::View& display, pangolin::MouseBut
     }
 }
 
-void depth_cam_ekf::Handler2D::Mouse(pangolin::View& display, pangolin::MouseButton button, int x, int y, bool pressed, int button_state)
+void depth_cam_3_dof::Handler2D::Mouse(pangolin::View& display, pangolin::MouseButton button, int x, int y, bool pressed, int button_state)
 {
     if(pressed && (button_state == 1)) {
         int picked;

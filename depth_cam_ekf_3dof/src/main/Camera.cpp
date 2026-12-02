@@ -109,7 +109,7 @@ Eigen::Vector3d depth_cam_3_dof::Camera::Unproject(const Eigen::Vector2d& image)
 }
 
 
-    Eigen::MatrixXd depth_cam_ekf::Camera::ProjectionJacobian()
+    Eigen::MatrixXd depth_cam_3_dof::Camera::ProjectionJacobian()
 {
     // Jacobians
     // Normal image measurement

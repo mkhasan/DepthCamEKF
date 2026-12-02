@@ -7,7 +7,7 @@
 
 #include <Eigen/Eigen>
 
-namespace depth_cam_3_dof {
+namespace depth_cam_ekf {
 
     class Camera {
     public:

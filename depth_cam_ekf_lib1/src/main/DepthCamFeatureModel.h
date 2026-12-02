@@ -1,14 +1,13 @@
 //
-// Created by mecasys on 11/28/26.
+// Created by mecasys on 11/17/26.
 //
 
 #ifndef DEPTHCAMEKF_DEPTHCAMFEATUREMODEL_H
 #define DEPTHCAMEKF_DEPTHCAMFEATUREMODEL_H
 
-
 #include "FeatureModel.h"
 
-namespace depth_cam_3_dof {
+namespace depth_cam_ekf {
     class DepthCamFeatureModel : public FeatureModel {
     public:
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
@@ -54,4 +53,6 @@ namespace depth_cam_3_dof {
     };
 
 }
+
+
 #endif //DEPTHCAMEKF_DEPTHCAMFEATUREMODEL_H

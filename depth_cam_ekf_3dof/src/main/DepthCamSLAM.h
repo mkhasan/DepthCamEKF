@@ -1,18 +1,17 @@
 //
-// Created by Hasan on 11/28/26.
+// Created by mecasys on 11/9/26.
 //
 
-#ifndef DEPTHCAMEKF_DEPTHCAM3DOF_H
-#define DEPTHCAMEKF_DEPTHCAM3DOF_H
-
-
+#ifndef DEPTHCAMEKF_DEPTHCAMSLAM_H
+#define DEPTHCAMEKF_DEPTHCAMSLAM_H
 
 #include "Camera.h"
 #include "MotionModel.h"
 #include "FeatureModel.h"
 #include "Feature.h"
 #include "DepthCamFeatureModel.h"
-#include "src/main/framegrabber/FrameGrabber.h"
+#include "FeatureInitInfo.h"
+#include "framegrabber/FrameGrabber.h"
 #include  "graphic/GraphicTool.h"
 #include "Kalman.h"
 
@@ -21,7 +20,8 @@
 #include <Eigen/Eigen>
 #include <opencv2/core/core.hpp>
 
-namespace depth_cam_3_dof {
+
+namespace depth_cam_ekf {
     class Kalman;
     // Array of the scores we've found for local use
     class FeatureAndScore {
@@ -33,11 +33,11 @@ namespace depth_cam_3_dof {
         double  score;
         Feature *fp;
     };
-    class DepthCam3DofSLAM {
+    class DepthCamSLAM {
     public:
         EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-        DepthCam3DofSLAM();
-        ~DepthCam3DofSLAM();
+        DepthCamSLAM();
+        ~DepthCamSLAM();
         void Init(const std::string &config_path);
         bool GoOneStep(cv::Mat frame, const std::vector<float>& depths, bool save_trajectory, bool enable_mapping);
         void normalise_state();
@@ -178,5 +178,4 @@ namespace depth_cam_3_dof {
 
     };
 }
-
-#endif //DEPTHCAMEKF_DEPTHCAM3DOF_H
+#endif //DEPTHCAMEKF_DEPTHCAMSLAM_H
