@@ -4,7 +4,7 @@
 
 #include "DepthCamFeatureModel.h"
 #include "Log.h"
-#include "src/main/support/eigen_util.h"
+#include "support/eigen_util.h"
 
 using namespace Log;
 
